@@ -132,6 +132,9 @@ async function processarPagamento(env, pag) {
       /* cobranca que o Asaas nao conhece: responde ok (erro repetido faz o Asaas pausar a fila de avisos inteira) */
       const real = await asaas(env, '/payments/' + encodeURIComponent(pag.id)).catch((e) => { if (e && e.status === 404) return null; throw e; });
       if (!real) return json({ ok: true, ignorado: 'cobranca desconhecida' });
+      /* pentest 27/11/2026: o "ja contei" e guardado pelo id pedido. Se o Asaas respondesse a mesma cobranca para um id
+         escrito de outro jeito (maiuscula no lugar de minuscula), cada jeito somaria os dias de novo */
+      if (String(real.id || '') !== String(pag.id)) return json({ ok: true, ignorado: 'cobranca desconhecida' });
       /* rede: cobranca da Loja do Ligeiro que chegou sem a referencia no aviso nunca vira dias de plano */
       if (/^srv:/.test(String(real.externalReference || ''))) return avisoDeServico(env, Object.assign({}, pag, { externalReference: real.externalReference }), 'PAYMENT_CONFIRMED');
       if (['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'].indexOf(String(real.status || '')) < 0) return json({ ok: true, ignorado: 'status ' + String(real.status || '') });
@@ -148,7 +151,7 @@ async function processarPagamento(env, pag) {
          e-mail do cliente no Asaas, para as proximas mensalidades ja cairem certo, e libera os dias) */
       const semConta = async (motivo) => {
         await fb0().then((fb) => fb.merge('pagamentosSemConta/' + encodeURIComponent(pag.id), {
-          id: String(pag.id), email: email, nome: String(cliente.name || ''), clienteAsaas: String(pag.customer), valor: Math.round(Number(pag.value || 0) * 100),
+          id: String(pag.id), email: email, nome: nomeDeFora(cliente.name), documento: documentoMascarado(cliente.cpfCnpj), clienteAsaas: String(pag.customer), valor: Math.round(Number(pag.value || 0) * 100),
           assinatura: String(pag.subscription || ''), forma: String(pag.billingType || ''), motivo: motivo, em: new Date().toISOString(),
         }));
         /* pentest 17/11/2026: sem o .catch. Se o banco falhar, o aviso responde erro e o Asaas manda de novo (antes o
@@ -158,7 +161,7 @@ async function processarPagamento(env, pag) {
       const fb0 = async () => { if (!fbCache) fbCache = await firebase(env); return fbCache; };
       if (!email) {
         await semConta('sem e-mail');
-        await avisarAdmin(env, 'Pagamento sem e-mail', 'Entrou ' + reais(Math.round(Number(pag.value || 0) * 100)) + ' (cobrança ' + pag.id + ', cliente ' + String(cliente.name || pag.customer) + ') de um cliente sem e-mail no Asaas. Vincule à conta certa na Central (Visão geral, Pagamentos sem conta).');
+        await avisarAdmin(env, 'Pagamento sem e-mail', 'Entrou ' + reais(Math.round(Number(pag.value || 0) * 100)) + ' (cobrança ' + pag.id + ', cliente ' + (nomeDeFora(cliente.name) || String(pag.customer)) + ') de um cliente sem e-mail no Asaas. Vincule à conta certa na Central (Visão geral, Pagamentos sem conta).');
         return json({ ok: true, ignorado: 'cliente sem e-mail' });
       }
       /* e-mail fora do formato: nunca vira endereco no banco (e o aviso responde ok, para nao travar a fila) */
@@ -206,15 +209,38 @@ async function processarPagamento(env, pag) {
         await avisarAdmin(env, 'Cobrança avulsa', 'Entrou ' + reais(entrou) + ' da conta ' + email + ' numa cobrança avulsa (' + pag.id + '), fora de uma assinatura. Ela não liberou dias de plano. Se era a mensalidade, confirme na Central.');
         return json({ ok: true, ignorado: 'cobranca avulsa' });
       }
+      /* pentest 27/11/2026: cada cobranca libera dias em UMA conta so. O "ja contei" morava so na conta; com o e-mail do
+         cliente trocado no Asaas (Vincular, ou o suporte acertando o cadastro), a conta do e-mail novo ganhava de novo os
+         dias de tudo o que o cliente ja tinha pago. A marca fica em creditados/<cobranca>, gravada junto com os dias */
+      const caminhoMarca = 'creditados/' + encodeURIComponent(pag.id);
+      const marca = await fb.get(caminhoMarca);
+      if (marca && marca.conta) {
+        if (String(marca.conta) === email) return json({ ok: true, repetido: pag.id });
+        console.error('cobranca ' + pag.id + ' ja liberou dias em outra conta');
+        return json({ ok: true, ignorado: 'ja liberou dias em outra conta' });
+      }
       const antigas = Array.isArray(conta.assinaturasAntigas) ? conta.assinaturasAntigas : [];
       const extras = Array.isArray(conta.assinaturasExtras) ? conta.assinaturasExtras.map(String) : [];
+      /* pentest 27/11/2026: o cliente do Asaas que o proprio Pagar do painel criou para esta conta. Pagamento de OUTRO cliente
+         com o mesmo e-mail (alguem digitou o e-mail do dono num link) soma os dias, mas nunca toma o lugar da assinatura
+         da conta, nunca apaga a fatura dela e, se for estornado, nunca pausa a loja */
+      const clienteDaConta = ID_ASAAS.test(String(conta.clienteAsaas || '')) ? String(conta.clienteAsaas) : '';
+      const deFora = !!clienteDaConta && String(pag.customer || '') !== clienteDaConta;
       let subCancelada = '', subCanceladaApagada = false;
       /* e-mails para o admin: saem so depois de gravar (se a gravacao for refeita por conflito, nao vao repetidos) */
       const avisos = [];
       /* conta encerrada e uma assinatura dela cobrou mesmo assim (a da conta, uma velha ou uma extra, que tambem e
          cancelada ao encerrar): devolve e cancela. Uma assinatura nova e reativacao, vale */
       if (p.status === 'cancelado' && sub && (sub === conta.assinaturaAsaas || antigas.indexOf(sub) >= 0 || extras.indexOf(sub) >= 0)) {
-        const devolveu = await estornar(env, pag.id, 'Assinatura encerrada no Ligeiro');
+        let devolveu = await estornar(env, pag.id, 'Assinatura encerrada no Ligeiro');
+        /* pentest 27/11/2026: o estorno falhou. Antes isso queria dizer "boleto, o dinheiro ficou" e os dias entravam. Mas
+           o aviso do Asaas e o "Ja paguei" chegando juntos pedem o estorno os dois: o segundo falha porque o primeiro ja
+           devolveu, e a conta ganhava o dinheiro de volta E os dias. Agora a cobranca e lida de novo: so vale como paga
+           se o Asaas disser que ela continua paga (sem resposta, erro: o Asaas tenta de novo) */
+        if (!devolveu) {
+          const agoraReal = await asaas(env, '/payments/' + encodeURIComponent(pag.id));
+          if (!agoraReal || PAGOS.indexOf(String(agoraReal.status || '')) < 0) devolveu = true;
+        }
         const apagou = await apagarAssinatura(env, sub);
         if (devolveu) {
           const volta = { pagamentos: (conta.pagamentos || []).concat([pag.id]).slice(-50), estornosAutomaticos: (conta.estornosAutomaticos || []).concat([{ id: pag.id, motivo: 'conta encerrada', em: new Date().toISOString() }]).slice(-20), atualizadoEm: new Date().toISOString() };
@@ -224,7 +250,8 @@ async function processarPagamento(env, pag) {
             volta.assinaturasAntigas = juntar(antigas, sub);
             if (extras.indexOf(sub) >= 0) volta.assinaturasExtras = extras.filter((x) => x !== sub);
           }
-          await fb.merge(caminhoConta, volta);
+          /* com a trava da conta: dois caminhos juntos, so um grava; o outro le de novo e ve a cobranca ja devolvida */
+          await fb.gravarJuntos([{ caminho: caminhoConta, campos: volta, versao: conta._versao }]);
           return json({ ok: true, devolvido: pag.id });
         }
         /* boleto nao tem estorno pela API: o dinheiro entrou, entao vale (a conta volta a ativa) e o admin fica sabendo */
@@ -297,7 +324,7 @@ async function processarPagamento(env, pag) {
           const outroPagador = !!a && !!a.customer && String(a.customer) !== String(pag.customer || '');
           atualViva = viva && ((Date.parse(p.pagoAte || '') || 0) > agoraMs + 864e5 || outroPagador);
         }
-        adota = !atualViva;
+        adota = !atualViva && !deFora;
       }
       /* conta pausada por estorno ou contestacao: o pagamento entra (os dias somam), mas a pausa so sai pela Central. Antes,
          qualquer pagamento (ate a proxima mensalidade do proprio cartao) tirava a pausa e a conta ficava com os dias do
@@ -339,11 +366,12 @@ async function processarPagamento(env, pag) {
            lista e cobra de novo: os dias entram, sem repetir o aviso todo mes */
         campos.assinaturasExtras = juntar(conta.assinaturasExtras, sub);
         if (conta.assinaturaPendente === sub) campos.assinaturaPendente = '';
-        avisos.push(['Duas assinaturas na mesma conta', 'A conta ' + email + ' já tem a assinatura ' + atual + ' ativa e com dias pagos, e entrou ' + reais(centavos) + ' de outra (' + sub + ', cobrança ' + pag.id + '). Os dias entraram e a assinatura da conta continua a mesma. Veja no Asaas, em Assinaturas, qual cancelar: pode ter sido alguém usando o e-mail do dono no link.']);
+        avisos.push(['Duas assinaturas na mesma conta', 'A conta ' + email + (atual ? ' já tem a assinatura ' + atual + ' ativa e com dias pagos' : ' paga pelo painel, com outro cadastro no Asaas') + ', e entrou ' + reais(centavos) + ' de outra (' + sub + ', cobrança ' + pag.id + '). Os dias entraram e a assinatura da conta continua a mesma. Veja no Asaas, em Assinaturas, qual cancelar: pode ter sido alguém usando o e-mail do dono no link.']);
       }
       /* a conta so e gravada se ninguem mexeu nela desde a leitura (o dono encerrando agora, outro aviso): senao, conflito
          e tudo e refeito com a conta nova. A vaga de fundador vai junto, na mesma gravacao */
       escritas.unshift({ caminho: caminhoConta, campos: campos, versao: conta._versao });
+      escritas.push({ caminho: caminhoMarca, campos: { conta: email, dias: dias, em: agoraIso }, novo: true });
       await fb.gravarJuntos(escritas);
       for (const a of avisos) await avisarAdmin(env, a[0], a[1]);
 
@@ -364,7 +392,7 @@ async function processarPagamento(env, pag) {
          desfaz o pagamento */
       if (env.EMAIL_URL && env.EMAIL_TOKEN) {
         const loja0 = typeof lojas[0] === 'string' ? decodeURIComponent(lojas[0]) : '';
-        await mandarEmail(env, email, emailPagamentoConfirmado({ nome: cliente.name || '', pagoAte: pagoAte, valor: entrou, tipo: campos['plano.tipo'] || p.tipo || plano.tipo, fundador: fundador === true, pausada: pausada, slug: /^[a-z0-9-]{2,60}$/.test(loja0) ? loja0 : '' }))
+        await mandarEmail(env, email, emailPagamentoConfirmado({ nome: textoLimpo(conta.nome || cliente.name || '', 60), pagoAte: pagoAte, valor: entrou, tipo: campos['plano.tipo'] || p.tipo || plano.tipo, fundador: fundador === true, pausada: pausada, slug: /^[a-z0-9-]{2,60}$/.test(loja0) ? loja0 : '' }))
           .catch((e) => console.error('e-mail de pagamento confirmado', e && e.message || e));
       }
       /* se esse pagamento tinha ficado em Pagamentos sem conta (o e-mail foi acertado no Asaas depois), sai de la: senao
@@ -404,7 +432,20 @@ async function lembrarFaturas(env, agora) {
     if (ja.indexOf(qual) >= 0 || (qual === 'vencida' && ja.indexOf('vencida7') >= 0)) continue;
     const ok = await mandarEmail(env, email, mensagemDoLembrete(qual, f, cartao, c.nome, !!(c.plano && c.plano.tipo === 'anual')));
     if (!ok) { falhas++; continue; }
-    await fb.merge('contas/' + encodeURIComponent(email), { faturaAsaas: Object.assign({}, f, { lembretes: ja.concat([qual]) }) });
+    /* pentest 27/11/2026: antes gravava a fatura INTEIRA como foi lida no comeco. Se o dono pagasse durante a rodada de
+       e-mails, a fatura ja paga voltava para o painel como aberta, escondia as proximas e ele recebia "venceu". Agora
+       a conta e lida de novo e so a lista de lembretes muda, com a trava da conta */
+    const caminhoC = 'contas/' + encodeURIComponent(email);
+    for (let vez = 0; vez < 2; vez++) {
+      const agoraC = await fb.get(caminhoC, true);
+      const fa = agoraC && agoraC.faturaAsaas;
+      if (!fa || fa.id !== f.id) break;
+      const jaAgora = Array.isArray(fa.lembretes) ? fa.lembretes : [];
+      try {
+        await fb.gravarJuntos([{ caminho: caminhoC, campos: { 'faturaAsaas.lembretes': jaAgora.indexOf(qual) < 0 ? jaAgora.concat([qual]) : jaAgora }, versao: agoraC._versao }]);
+        break;
+      } catch (e) { if (!(e && e.conflito)) throw e; }
+    }
     enviados++;
   }
   return { ok: true, contas: contas.length, enviados: enviados, falhas: falhas };
@@ -425,9 +466,9 @@ const EMAIL_EQUIPE = /^equipe-[a-z0-9-]+@equipe\.(ligeiropedidos\.com\.br|ligeir
 const ADMIN = 'ligeiro.pedidos@gmail.com';
 /* o plano: um so, 1 loja por conta (outra loja = outra conta) */
 const PLANO = 'uma';
-const MEM = { quem: {}, vez: {}, pagar: {}, hist: {}, pix: null, aviso: null, conta: null, conf: null, fb: null };
+const MEM = { quem: {}, vez: {}, pagar: {}, hist: {}, folego: {}, nao: {}, avisoPrecos: 0, pix: null, aviso: null, conta: null, conf: null, fb: null };
 /* a versao deste arquivo (aparece em GET / e em /saude: e por ela que se confere se o arquivo novo foi colado) */
-const VERSAO = '2026-11-17';
+const VERSAO = '2026-11-27';
 /* Os precos, em centavos: os mesmos de js/config.js (precos e planos; testes/site.test.mjs confere). Desde 15/11/2026 e um
    preco so, R$ 39,90 por mes ou R$ 399 por ano (fm e fa, os de fundador, ficam iguais: ninguem paga diferente). Antes
    eles vinham do segredo PLANOS: trocar o preco pedia mexer em dois lugares, e esquecer um deixava pagamento parado */
@@ -580,12 +621,18 @@ async function pausarPorEstorno(env, pag) {
   if (!real) return json({ ok: true, ignorado: 'cobranca desconhecida' });
   const st = String(real.status || '');
   if (['REFUNDED', 'REFUND_IN_PROGRESS', 'CHARGEBACK_REQUESTED', 'CHARGEBACK_DISPUTE', 'AWAITING_CHARGEBACK_REVERSAL'].indexOf(st) < 0) return json({ ok: true, ignorado: 'status ' + st });
-  const cliente = await lerCliente(env, real.customer || pag.customer);
-  if (!cliente) return json({ ok: true, ignorado: 'cliente desconhecido' });
-  const email = String(cliente.email || '').trim().toLowerCase();
-  if (!email) return json({ ok: false, erro: 'cliente sem e-mail' }, 200);
-  if (!EMAIL_OK.test(email) || email === ADMIN) return json({ ok: true, ignorado: 'e-mail fora do formato' });
   const fb = await firebase(env);
+  /* pentest 27/11/2026: a conta que perde os dias e a que GANHOU os dias desta cobranca (a marca em creditados). Antes era
+     a do e-mail que o cliente do Asaas tem hoje: com o e-mail trocado depois, o estorno nao achava a conta e os dias ficavam */
+  const marca = await fb.get('creditados/' + encodeURIComponent(pag.id));
+  let email = marca && EMAIL_OK.test(String(marca.conta || '')) && String(marca.conta) !== ADMIN ? String(marca.conta) : '';
+  if (!email) {
+    const cliente = await lerCliente(env, real.customer || pag.customer);
+    if (!cliente) return json({ ok: true, ignorado: 'cliente desconhecido' });
+    email = String(cliente.email || '').trim().toLowerCase();
+    if (!email) return json({ ok: false, erro: 'cliente sem e-mail' }, 200);
+    if (!EMAIL_OK.test(email) || email === ADMIN) return json({ ok: true, ignorado: 'e-mail fora do formato' });
+  }
   const caminho = 'contas/' + encodeURIComponent(email);
   /* com trava: um pagamento que grave no meio (pagoAte novo) faz reler e refazer a conta, em vez de perder os dias dele */
   for (let vez = 0; ; vez++) {
@@ -619,7 +666,10 @@ async function pausarUmaVez(env, fb, pag, real, st, email, caminho) {
   /* e pagamento de OUTRO pagador (o dono ja pagou antes por outro cliente do Asaas): mesma coisa, desconta sem pausar */
   const pagador = String((credito && credito.cliente) || real.customer || '');
   const outros = (Array.isArray(conta.creditos) ? conta.creditos : []).filter((x) => x && x.id !== pag.id && x.cliente).map((x) => String(x.cliente));
-  const deOutroPagador = !!pagador && outros.length > 0 && outros.indexOf(pagador) < 0;
+  /* pentest 27/11/2026: e pagamento de quem nao e o cliente que o Pagar do painel criou para a conta (vale ja no primeiro
+     mes, quando ainda nao ha outro pagamento para comparar) */
+  const clienteDaConta = ID_ASAAS.test(String(conta.clienteAsaas || '')) ? String(conta.clienteAsaas) : '';
+  const deOutroPagador = !!pagador && ((outros.length > 0 && outros.indexOf(pagador) < 0) || (!!clienteDaConta && pagador !== clienteDaConta));
   if ((subDoPagamento && (conta.assinaturasExtras || []).map(String).indexOf(subDoPagamento) >= 0) || deOutroPagador) {
     await fb.gravarJuntos([{ caminho: caminho, campos: { 'plano.pagoAte': pagoAte, estornos: listaEstornos, atualizadoEm: agora }, versao: conta._versao }]);
     await espelharPlano(env, fb, email, Object.assign({}, p, { pagoAte: pagoAte }));
@@ -670,7 +720,11 @@ async function anotarFatura(env, pag, evento) {
   /* fatura de OUTRA assinatura numa conta que ja tem a sua: nao aparece no painel. Alguem pode ter assinado com o e-mail do
      dono, e pagar essa fatura por engano dava a assinatura da conta para o outro */
   const deOutra = !!conta.assinaturaAsaas && String(real.subscription) !== String(conta.assinaturaAsaas);
-  const aberta = (st === 'PENDING' || st === 'OVERDUE') && real.deleted !== true && evento !== 'PAYMENT_DELETED' && !daVelha && !deOutra;
+  /* pentest 27/11/2026: fatura de quem nao e o cliente que o Pagar do painel criou para a conta: tambem nao aparece. Quem
+     digitasse o e-mail do dono num link punha uma fatura falsa no painel dele (com os e-mails de "venceu") e tirava a dele */
+  const clienteDaConta = ID_ASAAS.test(String(conta.clienteAsaas || '')) ? String(conta.clienteAsaas) : '';
+  const deFora = !!clienteDaConta && String(real.customer || '') !== clienteDaConta;
+  const aberta = (st === 'PENDING' || st === 'OVERDUE') && real.deleted !== true && evento !== 'PAYMENT_DELETED' && !daVelha && !deOutra && !deFora;
   const atual = conta.faturaAsaas && conta.faturaAsaas.id ? conta.faturaAsaas : null;
   const agora = new Date().toISOString();
   if (!aberta) {
@@ -686,6 +740,9 @@ async function anotarFatura(env, pag, evento) {
     id: String(real.id), valor: Math.round(Number(real.value || 0) * 100), vencimento: vencimento, url: url,
     status: st, forma: String(real.billingType || '').slice(0, 20), assinatura: String(real.subscription).slice(0, 80), em: agora,
   };
+  /* pentest 27/11/2026: a mesma fatura anotada de novo (o Asaas avisa cada mudanca) leva os lembretes ja mandados: sem
+     isso, o "venceu" saia duas vezes */
+  if (atual && atual.id === fatura.id && Array.isArray(atual.lembretes)) fatura.lembretes = atual.lembretes;
   /* a assinatura da conta so muda quando uma PAGA (no aviso de pagamento): fatura nova nao amarra nada. Quem digitasse o
      e-mail de outro no link amarraria a assinatura dele na conta alheia; e conta encerrada que assina de novo teria a
      assinatura nova tratada como a velha (devolvida) */
@@ -703,18 +760,18 @@ async function anotarFatura(env, pag, evento) {
    POST /admin/chamar {email, enviar} o e-mail de "volte" para a conta com o teste gratis acabado (ver chamarDeVolta) */
 async function rotaAdmin(request, env, caminho) {
   const origem = request.headers.get('Origin') || '';
-  const cors = { 'Access-Control-Allow-Origin': ORIGENS.indexOf(origem) >= 0 ? origem : 'null', Vary: 'Origin', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600' };
+  const cors = { Vary: 'Origin', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600' };
+  if (ORIGENS.indexOf(origem) >= 0) cors['Access-Control-Allow-Origin'] = origem;
   const resp = (obj, status) => new Response(JSON.stringify(obj), { status: status || 200, headers: Object.assign({ 'Content-Type': 'application/json', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' }, cors) });
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (request.method !== 'POST') return resp({ ok: false, erro: 'Use POST.' }, 405);
   if (['/admin/sem-conta', '/admin/vincular', '/admin/chamar'].indexOf(caminho) < 0) return resp({ ok: false, erro: 'Rota que não existe.' }, 404);
-  let corpo = {};
-  try { corpo = await request.json(); } catch (_) { corpo = {}; }
-  if (!corpo || typeof corpo !== 'object') corpo = {};
   try {
     const fb = await firebase(env);
     const email = await quemChamou(fb, request);
     if (email !== ADMIN) return resp({ ok: false, erro: 'Só a Central do Ligeiro faz isso.' }, 403);
+    const corpo = await corpoCurto(request);
+    if (!corpo) return resp({ ok: false, erro: 'Pedido grande demais.' }, 413);
     if (caminho === '/admin/sem-conta') {
       const lista = (await fb.listar('pagamentosSemConta')).sort((a, b) => String(b.em || '').localeCompare(String(a.em || '')));
       return resp({ ok: true, lista: lista });
@@ -723,12 +780,18 @@ async function rotaAdmin(request, env, caminho) {
     const id = String(corpo.id || ''), para = String(corpo.email || '').trim().toLowerCase();
     if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) return resp({ ok: false, erro: 'Pagamento inválido.' }, 400);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(para) || para.length > 120) return resp({ ok: false, erro: 'Digite o e-mail da conta (o do Google que a pessoa usa para entrar).' }, 400);
+    if (para === ADMIN || EMAIL_EQUIPE.test(para)) return resp({ ok: false, erro: 'Essa conta não recebe pagamento. Use o e-mail do dono da loja.' }, 400);
     const orf = await fb.get('pagamentosSemConta/' + encodeURIComponent(id));
     if (!orf) return resp({ ok: false, erro: 'Esse pagamento já foi vinculado ou não existe mais.' }, 404);
     const conta = await fb.get('contas/' + encodeURIComponent(para));
     if (!conta) return resp({ ok: false, erro: 'Não existe conta com o e-mail ' + para + ' no Ligeiro. Confira: é o e-mail do Google que a pessoa usa para entrar.' }, 404);
     /* o cliente do Asaas passa a ter o e-mail da conta: esta e as proximas mensalidades caem certo sozinhas */
+    if (!ID_ASAAS.test(String(orf.clienteAsaas || ''))) return resp({ ok: false, erro: 'Esse pagamento está sem o cadastro do Asaas. Confira no Asaas.' }, 409);
     await asaas(env, '/customers/' + encodeURIComponent(orf.clienteAsaas), 'POST', { email: para });
+    /* pentest 27/11/2026: fica o registro de quem vinculou o que a qual conta (antes o pagamento saia da lista e nao sobrava
+       rastro nenhum). E a conta que ainda nao tem cadastro no Asaas passa a ter este (ver processarPagamento) */
+    await fb.merge('vinculos/' + encodeURIComponent(id), { id: id, de: String(orf.email || ''), para: para, clienteAsaas: String(orf.clienteAsaas), nome: String(orf.nome || ''), valor: Number(orf.valor) || 0, por: email, em: new Date().toISOString() });
+    if (!conta.clienteAsaas) await fb.mergeCampos('contas/' + encodeURIComponent(para), { clienteAsaas: String(orf.clienteAsaas) });
     let res = null;
     for (let vez = 0; ; vez++) {
       try { res = await processarPagamento(env, { id: id, customer: orf.clienteAsaas }); break; } catch (e) { if (e && e.conflito && vez < 3) continue; throw e; }
@@ -772,18 +835,19 @@ async function saude(env) {
   /* a conta do Asaas esta aprovada (so conta aprovada recebe tudo, cartao inclusive)? E quantos links de assinatura de
      preco antigo ainda estao ligados la (o painel nao usa mais link; ligado, alguem ainda paga o preco velho por ele)?
      Uma pergunta de cada a cada 10 minutos */
-  let contaAprovada = null, linksForaDoPreco = null;
+  let contaAprovada = null, linksForaDoPreco = null, linksLigados = null;
   if (env.ASAAS_KEY) {
-    if (MEM.conta && Date.now() - MEM.conta.em < 10 * 60 * 1000) { contaAprovada = MEM.conta.aprovada; linksForaDoPreco = MEM.conta.links; }
+    if (MEM.conta && Date.now() - MEM.conta.em < 10 * 60 * 1000) { contaAprovada = MEM.conta.aprovada; linksForaDoPreco = MEM.conta.links; linksLigados = MEM.conta.ligados; }
     else {
       try { const c = await asaas(env, '/myAccount/status/'); contaAprovada = c && typeof c.general === 'string' ? c.general === 'APPROVED' : null; } catch (_) { contaAprovada = null; }
       try {
         const l = await asaas(env, '/paymentLinks?active=true&limit=100');
         const certos = [Number(pr.mensal) || 0, Number(pr.anual) || 0];
+        linksLigados = (l && Array.isArray(l.data) ? l.data : []).filter((x) => x && x.active === true && x.deleted !== true).length;
         linksForaDoPreco = (l && Array.isArray(l.data) ? l.data : [])
           .filter((x) => x && x.active === true && x.deleted !== true && x.chargeType === 'RECURRENT' && certos.indexOf(Math.round(Number(x.value || 0) * 100)) < 0).length;
-      } catch (_) { linksForaDoPreco = null; }
-      MEM.conta = { em: Date.now(), aprovada: contaAprovada, links: linksForaDoPreco };
+      } catch (_) { linksForaDoPreco = null; linksLigados = null; }
+      MEM.conta = { em: Date.now(), aprovada: contaAprovada, links: linksForaDoPreco, ligados: linksLigados };
     }
   }
   /* a conferencia de todo dia: quando rodou e o que achou (gravado pelo Cron) */
@@ -811,6 +875,9 @@ async function saude(env) {
     avisoDoAsaas: aviso,
     contaAprovada: contaAprovada,
     linksForaDoPreco: linksForaDoPreco,
+    /* pentest 27/11/2026: todo link ligado (o painel nao usa nenhum). Por um link, qualquer pessoa paga digitando o e-mail de
+       outra conta; o certo e 0 */
+    linksLigados: linksLigados,
     conferencia: conferencia,
     planosCertos: planosCertos(env),
     fundadorVagas: fundadorVagas,
@@ -828,23 +895,26 @@ async function saude(env) {
    cobraria em dobro no cartao); encerrar cancela a assinatura no Asaas */
 async function rotaDoDono(request, env, caminho) {
   const origem = request.headers.get('Origin') || '';
-  const cors = { 'Access-Control-Allow-Origin': ORIGENS.indexOf(origem) >= 0 ? origem : 'null', Vary: 'Origin', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400' };
-  const resp = (obj, status) => new Response(JSON.stringify(obj), { status: status || 200, headers: Object.assign({ 'Content-Type': 'application/json', 'X-Content-Type-Options': 'nosniff' }, cors) });
+  const cors = { Vary: 'Origin', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400' };
+  if (ORIGENS.indexOf(origem) >= 0) cors['Access-Control-Allow-Origin'] = origem;
+  const resp = (obj, status) => new Response(JSON.stringify(obj), { status: status || 200, headers: Object.assign({ 'Content-Type': 'application/json', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' }, cors) });
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (request.method !== 'POST') return resp({ ok: false, erro: 'Use POST.' }, 405);
   if (['/plano/simular', '/plano/trocar', '/plano/encerrar', '/plano/pagar', '/plano/conferir', '/plano/historico'].indexOf(caminho) < 0) return resp({ ok: false, erro: 'Rota que não existe.' }, 404);
-  let corpo = {};
-  try { corpo = await request.json(); } catch (_) { corpo = {}; }
-  if (!corpo || typeof corpo !== 'object') corpo = {};
   try {
     const fb = await firebase(env);
     const email = await quemChamou(fb, request);
     if (!email) return resp({ ok: false, erro: 'Entre de novo na sua conta e tente outra vez.' }, 401);
     /* login da equipe (cozinha, entregador) nao mexe na assinatura */
     if (EMAIL_EQUIPE.test(email)) return resp({ ok: false, erro: 'Só o dono da conta mexe na assinatura.' }, 403);
+    const corpo = await corpoCurto(request);
+    if (!corpo) return resp({ ok: false, erro: 'Pedido grande demais.' }, 413);
     /* so leitura: fica fora da fila do "um por vez" (olhar os pagamentos nunca atrasa o Assinar) */
     if (caminho === '/plano/historico') { const r = await historicoDePagamentos(env, email); return resp(r.corpo, r.status); }
-    if (!umPorVez(email)) return resp({ ok: false, erro: 'Um instante: o pedido anterior ainda está terminando.' }, 429);
+    /* pentest 27/11/2026: simular, trocar e encerrar nao tinham limite (cada um e uma pergunta ao Asaas e leituras no banco;
+       quem tem uma conta gratis gastava a cota de todos). 40 pedidos por conta a cada 10 minutos sobram para o uso normal */
+    if (!(await folego('plano:' + email, 40, 10 * 60 * 1000))) return resp({ ok: false, erro: 'Muitos pedidos seguidos. Espere uns minutos e tente de novo.' }, 429);
+    if (!(await pegarVez(email))) return resp({ ok: false, erro: 'Um instante: o pedido anterior ainda está terminando.' }, 429);
     try {
       const conta = await fb.get('contas/' + encodeURIComponent(email));
       if (!conta || !conta.plano) return resp({ ok: false, erro: 'Não achamos a sua conta. Entre de novo.' }, 404);
@@ -858,7 +928,7 @@ async function rotaDoDono(request, env, caminho) {
       if (caminho === '/plano/simular') return resp(Object.assign({ ok: true }, resumoDaTroca(d)));
       const r = await executarTroca(env, fb, email, conta, d);
       return resp(r.corpo, r.status);
-    } finally { delete MEM.vez[email]; }
+    } finally { await soltarVez(email); }
   } catch (e) {
     console.error('plano', e && e.message || e);
     return resp({ ok: false, erro: 'Não deu agora. Tente de novo em instantes.' }, 500);
@@ -885,15 +955,7 @@ async function cobrancasAbertas(env, subId) {
     .sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')));
 }
 /* no maximo 12 pedidos de cobranca por conta a cada 10 minutos (cada um sao varias perguntas ao Asaas) */
-function folegoDoPagar(email) {
-  const agora = Date.now();
-  const vezes = (MEM.pagar[email] || []).filter((t) => agora - t < 10 * 60 * 1000);
-  if (vezes.length >= 12) { MEM.pagar[email] = vezes; return false; }
-  vezes.push(agora);
-  if (Object.keys(MEM.pagar).length > 500) MEM.pagar = {};
-  MEM.pagar[email] = vezes;
-  return true;
-}
+async function folegoDoPagar(email) { return folego('pagar:' + email, 12, 10 * 60 * 1000); }
 /* pentest 17/11/2026: cobranca desta assinatura que ja foi paga e ainda nao entrou na conta (o aviso do Asaas atrasou)
    entra agora, pelo caminho de sempre (o do aviso, que nao soma duas vezes). Devolve true se algum pagamento entrou.
    Chamada antes de apagar uma assinatura: o dono pagava o Pix, o celular recarregava a pagina no app do banco, ele tocava
@@ -923,11 +985,16 @@ async function pagarPlano(env, fb, email, conta, corpo) {
   if (email === ADMIN) return erro(400, 'A conta do Ligeiro não tem assinatura para pagar.');
   if (p.status === 'pausado') return erro(409, 'Sua conta está pausada. Fale com o Ligeiro.');
   if (p.status === 'cancelado') return erro(409, 'Sua assinatura está encerrada. Toque em Reativar, em Minha conta, e pague por lá.');
+  /* pentest 27/11/2026: o limite vem antes de tudo (com o segredo PRECOS torto, cada toque mandava um e-mail ao admin, sem
+     limite) e vale entre as copias do mensageiro */
+  if (!(await folegoDoPagar(email))) return erro(429, 'Muitas tentativas seguidas. Espere uns minutos e toque de novo.');
+  /* e-mail que o caminho do aviso nao aceita (letra ou sinal fora do comum): antes a cobranca nascia, o dono pagava e os
+     dias nunca entravam, nem pelo Vincular */
+  if (!EMAIL_OK.test(email)) return erro(400, 'O banco não aceita o formato do e-mail desta conta. Fale com o Ligeiro pelo WhatsApp.');
   if (!planosCertos(env)) {
-    await avisarAdmin(env, 'Segredo PRECOS errado', 'O segredo PRECOS do ligeiro-asaas está errado e a conta ' + email + ' não conseguiu gerar a cobrança. Apague o segredo ou corrija para: ' + JSON.stringify(PRECOS_PADRAO));
+    if (umaVezPorHora('avisoPrecos')) await avisarAdmin(env, 'Segredo PRECOS errado', 'O segredo PRECOS do ligeiro-asaas está errado e a conta ' + email + ' não conseguiu gerar a cobrança. Apague o segredo ou corrija para: ' + JSON.stringify(PRECOS_PADRAO));
     return erro(500, 'Não deu agora. Tente de novo em instantes.');
   }
-  if (!folegoDoPagar(email)) return erro(429, 'Muitas tentativas seguidas. Espere uns minutos e toque de novo.');
   const planos = lerPlanos(env);
   const forma = corpo.forma === 'cartao' ? 'cartao' : 'pix';
   const caminho = 'contas/' + encodeURIComponent(email);
@@ -936,6 +1003,8 @@ async function pagarPlano(env, fb, email, conta, corpo) {
   let antigas = Array.isArray(conta.assinaturasAntigas) ? conta.assinaturasAntigas.map(String) : [];
   const extras = Array.isArray(conta.assinaturasExtras) ? conta.assinaturasExtras.map(String) : [];
   const daConta = String(conta.assinaturaAsaas || '');
+  /* pentest 27/11/2026: o cliente do Asaas desta conta (anotado na primeira vez que o Pagar acha ou cria). Ver processarPagamento */
+  const clienteDaConta = ID_ASAAS.test(String(conta.clienteAsaas || '')) ? String(conta.clienteAsaas) : '';
   const campos = {};
   const lerSub = (id) => asaas(env, '/subscriptions/' + encodeURIComponent(id)).catch((e) => { if (e && e.status === 404) return null; throw e; });
   const estaViva = (a) => !!a && a.deleted !== true && String(a.status || 'ACTIVE') === 'ACTIVE';
@@ -986,6 +1055,9 @@ async function pagarPlano(env, fb, email, conta, corpo) {
     if (!id || cobranca || !/^[A-Za-z0-9_-]{1,80}$/.test(id)) continue;
     const a = await lerSub(id);
     const ehPaga = id === daConta;
+    /* fatura de outro pagador que ficou anotada como a pendente (antes de 27/11): nao e desta conta. So esquece, sem
+       pagar nem apagar a assinatura dos outros */
+    if (estaViva(a) && !ehPaga && clienteDaConta && a.customer && String(a.customer) !== clienteDaConta) { campos.assinaturaPendente = ''; continue; }
     if (estaViva(a)) {
       const r = await acertar(a, ehPaga);
       if (r.erro) return r.erro;
@@ -1006,9 +1078,10 @@ async function pagarPlano(env, fb, email, conta, corpo) {
 
   if (!cobranca) {
     /* 2. o cliente no Asaas, pelo e-mail da conta (o CPF ou CNPJ e pedido uma vez; depois o Asaas lembra) */
-    const cli = await clienteDoServico(env, email, textoLimpo(conta.nome || corpo.nome, 80), '', corpo.documento, true);
+    const cli = await clienteDoServico(env, email, textoLimpo(conta.nome || corpo.nome, 80), '', corpo.documento, true, clienteDaConta);
     if (cli.erro) return erro(400, cli.erro);
     if (cli.precisaDocumento) return { status: 200, corpo: { ok: false, precisaDocumento: true, erro: 'Para gerar a cobrança, o banco pede o CPF ou o CNPJ de quem paga. É só na primeira vez.' } };
+    if (ID_ASAAS.test(String(cli.id || '')) && cli.id !== clienteDaConta) campos.clienteAsaas = cli.id;
     /* 3. uma assinatura viva desse cliente que a conta nao conhece (o pedido anterior caiu no meio, ou o aviso da fatura
        nao chegou): usa ela. Senao cada toque criava mais uma, e todas mandariam fatura por e-mail todo mes */
     const dele = await asaas(env, '/subscriptions?customer=' + encodeURIComponent(cli.id) + '&limit=20').catch(() => null);
@@ -1085,9 +1158,9 @@ async function conferirPagamento(env, fb, email, conta, corpo) {
   if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) return nao;
   /* o aviso ja processou: a conta diz que sim sem perguntar nada ao Asaas */
   if (Array.isArray(conta.pagamentos) && conta.pagamentos.indexOf(id) >= 0) return { status: 200, corpo: { ok: true, pago: true, pagoAte: p.pagoAte || '' } };
-  if (!folegoDoPagar(email)) return { status: 429, corpo: { ok: false, erro: 'Muitas tentativas seguidas. Espere uns minutos e toque de novo.' } };
+  if (!(await folegoDoPagar(email))) return { status: 429, corpo: { ok: false, erro: 'Muitas tentativas seguidas. Espere uns minutos e toque de novo.' } };
   const real = await asaas(env, '/payments/' + encodeURIComponent(id)).catch((e) => { if (e && e.status === 404) return null; throw e; });
-  if (!real || !real.customer) return nao;
+  if (!real || !real.customer || String(real.id || '') !== id) return nao;
   const cliente = await lerCliente(env, real.customer);
   /* cobranca de outra conta responde igual a cobranca que nao existe (nao da para descobrir cobranca alheia por aqui) */
   if (!cliente || String(cliente.email || '').trim().toLowerCase() !== email) return nao;
@@ -1178,6 +1251,7 @@ async function historicoDePagamentos(env, email) {
    No maximo CONFERIR_POR_DIA contas por dia (o plano gratis da Cloudflare limita os pedidos de cada execucao); com mais
    contas na fila, ela roda: cada dia comeca de onde o outro parou, e o que ficou de fora aparece em "cortadas" */
 const PAGOS = ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'];
+const ESTORNADAS = ['REFUNDED', 'REFUND_IN_PROGRESS', 'CHARGEBACK_REQUESTED', 'CHARGEBACK_DISPUTE', 'AWAITING_CHARGEBACK_REVERSAL'];
 const CONFERIR_POR_DIA = 8;
 const ID_ASAAS = /^[A-Za-z0-9_-]{1,80}$/;
 async function lerAviso(env) {
@@ -1208,6 +1282,21 @@ async function vigiarAviso(env) {
   await avisarAdmin(env, 'Aviso do Asaas com problema', 'O aviso (webhook) do Asaas ' + oQue + '. Sem ele, quem paga não é liberado na hora: só a conferência de todo dia acha o pagamento, com atraso. Acerte no Asaas, em Integrações > Webhooks: o endereço do ligeiro-asaas, ligado, com os eventos PAYMENT_CONFIRMED e PAYMENT_RECEIVED.');
   return { aviso: a.como };
 }
+/* as cobrancas que deram dias a conta e que o Asaas diz estornadas ou contestadas, sem o estorno anotado: passam pelo
+   caminho do aviso de estorno. Devolve quantas */
+async function estornosPerdidos(env, c, cobrancas) {
+  const feitos = Array.isArray(c.pagamentos) ? c.pagamentos.map(String) : [];
+  const jaEstornadas = (Array.isArray(c.estornos) ? c.estornos : []).concat(Array.isArray(c.estornosAutomaticos) ? c.estornosAutomaticos : []).map((x) => String((x && x.id) || ''));
+  let quantas = 0;
+  for (const x of cobrancas) {
+    if (!x || ESTORNADAS.indexOf(String(x.status || '')) < 0 || feitos.indexOf(String(x.id)) < 0 || jaEstornadas.indexOf(String(x.id)) >= 0) continue;
+    const res = await pausarPorEstorno(env, { id: String(x.id), customer: String(x.customer) });
+    const j = await res.json().catch(() => ({}));
+    if (j && j.ok && (j.pausada || j.descontado)) quantas++;
+  }
+  return quantas;
+}
+const ESTORNOS_POR_DIA = 2;
 async function conferirPerdidos(env, agora) {
   const r = { olhadas: 0, achados: 0, faturas: 0, cortadas: 0 };
   if (!env.ASAAS_KEY || !env.FIREBASE_SA) return r;
@@ -1272,6 +1361,10 @@ async function conferirPerdidos(env, agora) {
         const j = await res.json().catch(() => ({}));
         if (j && j.ok && !j.ignorado && !j.repetido && !j.devolvido) { r.achados++; entrou = true; }
       }
+      /* pentest 27/11/2026: estorno ou contestacao cujo aviso se perdeu. A conferencia so procurava pagamento; um ano
+         devolvido com o aviso perdido ficava com os dias para sempre. As cobrancas ja vieram nas listas acima (nenhuma
+         pergunta a mais ao Asaas) */
+      r.estornos = (r.estornos || 0) + await estornosPerdidos(env, c, validas);
       if (entrou) { recuperadas.push(email); continue; }
       /* a fatura do mes que o aviso nao anotou: passa a aparecer no painel (e a receber os lembretes) */
       const aberta = validas.filter((x) => x.status === 'PENDING' || x.status === 'OVERDUE').sort((x, y) => String(x.dueDate || '').localeCompare(String(y.dueDate || '')))[0];
@@ -1281,6 +1374,29 @@ async function conferirPerdidos(env, agora) {
         if (j && j.ok && (j.fatura === 'PENDING' || j.fatura === 'OVERDUE')) r.faturas++;
       }
     } catch (e) { r.falhas = (r.falhas || 0) + 1; console.error('conferencia de uma conta', e && e.message || e); }
+  }
+  /* pentest 27/11/2026: quem pagou nos ultimos 6 meses e nao entrou na conferencia de hoje (o plano anual so entrava perto
+     do fim do ano): 2 contas por dia, em rodizio, so para achar estorno ou contestacao cujo aviso se perdeu. So em dia
+     folgado (a conferencia dos pagamentos vem primeiro; o plano gratis da Cloudflare corta em 50 pedidos por rodada) */
+  if (daVez.length < CONFERIR_POR_DIA) {
+    try {
+      const recentes = (await fb.consultarEntre('contas', 'plano.ultimoPagamentoEm', new Date(agoraMs - 180 * 864e5).toISOString(), new Date(agoraMs).toISOString()))
+        .filter((c) => { const e = String(c._id || '').toLowerCase(); return EMAIL_OK.test(e) && e !== ADMIN && daVez.indexOf(e) < 0 && (c.plano || {}).status !== 'pausado' && Array.isArray(c.pagamentos) && c.pagamentos.length > 0; })
+        .sort((a, b) => String(a._id).localeCompare(String(b._id)));
+      const m = recentes.length;
+      const comeco = m > ESTORNOS_POR_DIA ? (Math.floor(agoraMs / 864e5) * ESTORNOS_POR_DIA) % m : 0;
+      for (const c of (m > ESTORNOS_POR_DIA ? recentes.concat(recentes).slice(comeco, comeco + ESTORNOS_POR_DIA) : recentes)) {
+        const email = String(c._id).toLowerCase();
+        const clientesDaConta = ID_ASAAS.test(String(c.clienteAsaas || '')) ? [{ id: String(c.clienteAsaas) }]
+          : ((await asaas(env, '/customers?email=' + encodeURIComponent(email) + '&limit=10')) || {}).data || [];
+        let lidas = [];
+        for (const cli of clientesDaConta.filter((x) => x && ID_ASAAS.test(String(x.id || ''))).slice(0, 2)) {
+          const l = await asaas(env, '/payments?customer=' + encodeURIComponent(cli.id) + '&dueDate%5Bge%5D=' + desde + '&limit=100').catch((e) => { if (e && e.status === 404) return null; throw e; });
+          lidas = lidas.concat(l && Array.isArray(l.data) ? l.data : []);
+        }
+        r.estornos = (r.estornos || 0) + await estornosPerdidos(env, c, lidas.filter((x) => x && x.deleted !== true && ID_ASAAS.test(String(x.id || '')) && ID_ASAAS.test(String(x.customer || ''))));
+      }
+    } catch (e) { console.error('estornos perdidos', e && e.message || e); }
   }
   if (recuperadas.length) {
     await avisarAdmin(env, 'Pagamento recuperado pela conferência', 'A conferência de todo dia achou ' + r.achados + (r.achados === 1 ? ' pagamento' : ' pagamentos') + ' que o aviso do Asaas não entregou (' + recuperadas.join(', ') + '). Os dias já entraram e a loja foi liberada. Se acontecer de novo, abra o endereço /saude do mensageiro e veja se avisoDoAsaas está "ok".');
@@ -1441,6 +1557,89 @@ function umPorVez(email) {
   return true;
 }
 
+/* pentest 27/11/2026: os limites e a vez ficavam so na memoria, e cada copia do mensageiro tem a sua (a Cloudflare sobe
+   varias): pedidos espalhados passavam por baixo do limite, e dois toques juntos em copias diferentes criavam dois
+   cadastros e duas assinaturas no Asaas. Agora valem tambem no cache da borda, que e de graca e e o mesmo para as
+   copias do mesmo datacenter. Sem cache (nos testes) vale so a memoria; cache com defeito nunca barra ninguem */
+const cacheDaBorda = () => (typeof caches !== 'undefined' && caches && caches.default ? caches.default : null);
+async function chaveDaBorda(tipo, chave) {
+  const b = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(chave))));
+  let h = '';
+  for (let i = 0; i < 16; i++) h += b[i].toString(16).padStart(2, '0');
+  return new Request('https://borda.ligeiropedidos.com.br/' + tipo + '/' + h);
+}
+function folegoNaMemoria(chave, teto, janelaMs) {
+  const agora = Date.now();
+  const vezes = (MEM.folego[chave] || []).filter((t) => agora - t < janelaMs);
+  if (vezes.length >= teto) { MEM.folego[chave] = vezes; return false; }
+  vezes.push(agora);
+  if (Object.keys(MEM.folego).length > 1000) MEM.folego = {};
+  MEM.folego[chave] = vezes;
+  return true;
+}
+/* no maximo "teto" pedidos da mesma chave a cada janela. Devolve false quando passou */
+async function folego(chave, teto, janelaMs) {
+  if (!folegoNaMemoria(chave, teto, janelaMs)) return false;
+  const cache = cacheDaBorda();
+  if (!cache) return true;
+  try {
+    const k = await chaveDaBorda('folego', chave);
+    const agora = Date.now();
+    const g = await cache.match(k);
+    const j = g ? await g.json().catch(() => null) : null;
+    const vale = !!j && Number(j.ate) > agora;
+    const n = vale ? Number(j.n) || 0 : 0, ate = vale ? Number(j.ate) : agora + janelaMs;
+    if (n >= teto) return false;
+    await cache.put(k, new Response(JSON.stringify({ n: n + 1, ate: ate }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=' + Math.max(1, Math.ceil((ate - agora) / 1000)) } }));
+    return true;
+  } catch (_) { return true; }
+}
+/* a vez da conta (um pedido de cada vez), tambem entre as copias. Vale 20 segundos se o pedido cair no meio */
+async function pegarVez(chave) {
+  if (!umPorVez(chave)) return false;
+  const cache = cacheDaBorda();
+  if (!cache) return true;
+  try {
+    const k = await chaveDaBorda('vez', chave);
+    if (await cache.match(k)) { delete MEM.vez[chave]; return false; }
+    await cache.put(k, new Response('1', { headers: { 'Cache-Control': 'public, max-age=20' } }));
+  } catch (_) { /* segue so com a memoria */ }
+  return true;
+}
+async function soltarVez(chave) {
+  delete MEM.vez[chave];
+  const cache = cacheDaBorda();
+  if (!cache) return;
+  try { await cache.delete(await chaveDaBorda('vez', chave)); } catch (_) { /* vence sozinha em 20 segundos */ }
+}
+function umaVezPorHora(qual) {
+  if (Date.now() - (Number(MEM[qual]) || 0) < 60 * 60 * 1000) return false;
+  MEM[qual] = Date.now();
+  return true;
+}
+/* o corpo do pedido: so depois do login, e curto (antes era lido inteiro antes de conferir quem chamava) */
+async function corpoCurto(request) {
+  if (Number(request.headers.get('Content-Length') || 0) > 8000) return null;
+  const texto = await request.text();
+  if (texto.length > 8000) return null;
+  let corpo = {};
+  try { corpo = JSON.parse(texto || '{}'); } catch (_) { corpo = {}; }
+  return corpo && typeof corpo === 'object' && !Array.isArray(corpo) ? corpo : {};
+}
+/* nome que veio de fora (quem paga digita o que quiser no cadastro do Asaas): sem endereco de site, para o e-mail ao
+   admin nunca virar um link clicavel escrito por um estranho */
+function nomeDeFora(t) {
+  return textoLimpo(String(t == null ? '' : t).replace(/https?:\/\/\S*/gi, ' ').replace(/www\.\S*/gi, ' ').replace(/[\/\\:@]/g, ' ').replace(/\.(?=\S)/g, ' '), 60);
+}
+/* CPF ou CNPJ de quem pagou, escondido como no comprovante do banco (so o miolo aparece): a Central compara com o
+   comprovante que a pessoa manda antes de vincular */
+function documentoMascarado(d) {
+  const n = String(d == null ? '' : d).replace(/\D/g, '');
+  if (n.length === 11) return '***.' + n.slice(3, 6) + '.' + n.slice(6, 9) + '-**';
+  if (n.length === 14) return '**.' + n.slice(2, 5) + '.' + n.slice(5, 8) + '/' + n.slice(8, 12) + '-**';
+  return '';
+}
+
 /* quem esta logado: o token do Google conferido no Identity Toolkit. So e-mail conferido e login ativo (quem criou conta
    de e-mail e senha com o e-mail de outro, sem confirmar, nao passa) */
 /* O token tem que ser DESTE projeto do Firebase (aud e iss do proprio token). Quem confere a assinatura e o Google, mas um token
@@ -1458,10 +1657,22 @@ async function quemChamou(fb, request) {
   if (!tokenDoProjeto(idToken, fb.projeto)) return '';
   const m = MEM.quem[idToken];
   if (m && Date.now() < m.ate) return m.email;
+  /* pentest 27/11/2026: cada token recusado custava uma pergunta ao Google, sem limite. Do mesmo endereco, depois de 30
+     recusas em 10 minutos, a resposta e "nao" sem perguntar */
+  const ip = request.headers.get('CF-Connecting-IP') || '';
+  const recusas = ip ? (MEM.nao[ip] || []).filter((t) => Date.now() - t < 10 * 60 * 1000) : [];
+  if (recusas.length >= 30) return '';
+  const recusou = () => {
+    if (!ip) return '';
+    if (Object.keys(MEM.nao).length > 500) MEM.nao = {};
+    recusas.push(Date.now());
+    MEM.nao[ip] = recusas;
+    return '';
+  };
   const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup', { method: 'POST', headers: fb.cab, body: JSON.stringify({ idToken: idToken }) });
-  if (!r.ok) return '';
+  if (!r.ok) return r.status === 400 ? recusou() : '';
   const u = ((await r.json().catch(() => ({}))).users || [])[0];
-  if (!u || !u.email || u.emailVerified !== true || u.disabled === true) return '';
+  if (!u || !u.email || u.emailVerified !== true || u.disabled === true) return recusou();
   const email = String(u.email).toLowerCase();
   if (Object.keys(MEM.quem).length > 200) MEM.quem = {};
   MEM.quem[idToken] = { email: email, ate: Math.min(Date.now() + 10 * 60 * 1000, venceDoToken(idToken)) };
@@ -1538,6 +1749,9 @@ async function executarTroca(env, fb, email, conta, d) {
     await desfazer();
     return { status: 409, corpo: { ok: false, erro: 'Um pagamento acabou de entrar. Confira em Minha conta e tente de novo.' } };
   }
+  /* pentest 27/11/2026: escolher o que ja esta escolhido nao grava nada (cada gravacao refazia a copia nas lojas e apagava
+     a copia da borda: dava para gastar a cota do dia tocando sem parar) */
+  if (d.acao === 'marcar' && !d.assinaturaMorta && String(pb.tipo || '') === d.tipo && String(pb.planoId || '') === PLANO) return { status: 200, corpo: Object.assign({ ok: true }, resumoDaTroca(d)) };
   const campos = { 'plano.planoId': PLANO, 'plano.tipo': d.tipo, atualizadoEm: agora };
   if (d.acao === 'marcar' && d.assinaturaMorta) {
     if (d.assinaturaMorta === String(agoraConta.assinaturaPendente || '')) campos.assinaturaPendente = '';
@@ -1953,12 +2167,14 @@ const SRV_LISTA_CENTRAL = 300;
 const ID_SRV = /^[a-z0-9]{20}$/;
 const SLUG_SRV = /^[a-z0-9-]{1,60}$/;
 const ROTAS_DONO = ['/servicos/meus', '/servicos/comprar', '/servicos/video', '/servicos/apagar-video', '/servicos/renomear-video'];
+const SRV_TROCAS_DIA = 30; /* trocas do video que aparece no site, por loja por dia (cada uma sao 3 gravacoes no KV) */
 const SRV_RENOMES_DIA = 20; /* trocas de nome de video por loja por dia (cada uma e uma gravacao no KV) */
 const ROTAS_ADMIN = ['/servicos/central', '/servicos/criar', '/servicos/etapa', '/servicos/subir', '/servicos/entregar', '/servicos/reembolsar'];
 
 async function rotaServicos(request, env, caminho) {
   const origem = request.headers.get('Origin') || '';
-  const cors = { 'Access-Control-Allow-Origin': ORIGENS.indexOf(origem) >= 0 ? origem : 'null', Vary: 'Origin', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400' };
+  const cors = { Vary: 'Origin', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400' };
+  if (ORIGENS.indexOf(origem) >= 0) cors['Access-Control-Allow-Origin'] = origem;
   const resp = (obj, status) => new Response(JSON.stringify(obj), { status: status || 200, headers: Object.assign({ 'Content-Type': 'application/json', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' }, cors) });
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (request.method === 'GET' || request.method === 'HEAD') {
@@ -1976,6 +2192,8 @@ async function rotaServicos(request, env, caminho) {
     if (EMAIL_EQUIPE.test(email)) return resp({ ok: false, erro: 'Só o dono da loja usa a Loja do Ligeiro.' }, 403);
     const admin = email === ADMIN;
     if (ehAdmin && !admin) return resp({ ok: false, erro: 'Só a Central do Ligeiro faz isso.' }, 403);
+    /* pentest 27/11/2026: 60 pedidos por conta a cada 10 minutos (a lista de videos e de pedidos le o KV, que e de todos) */
+    if (!admin && !(await folego('srv:' + email, 60, 10 * 60 * 1000))) return resp({ ok: false, erro: 'Muitos pedidos seguidos. Espere uns minutos e tente de novo.' }, 429);
     if (caminho === '/servicos/subir') { const r = await srvSubir(request, env); return resp(r.corpo, r.status); }
     const texto = await request.text();
     if (texto.length > 8000) return resp({ ok: false, erro: 'Pedido grande demais.' }, 413);
@@ -2032,7 +2250,8 @@ function cnpjValido(c) {
 }
 /* o dono da loja: pela etiqueta da copia no KV (feita pelo ligeiro-mp); sem ela, 1 leitura do banco */
 async function lojaDoServico(env, fb, slug) {
-  if (!SLUG_SRV.test(String(slug || ''))) return null;
+  /* pentest 27/11/2026: so texto (uma lista com o endereco dentro passava na conferencia e ia para a memoria como chave) */
+  if (typeof slug !== 'string' || !SLUG_SRV.test(slug)) return null;
   const mem = MEM.srvDono && MEM.srvDono[slug];
   if (mem && Date.now() - mem.em < 5 * 60 * 1000) return mem;
   let dono = '', nome = '';
@@ -2068,7 +2287,7 @@ function resumoServico(p) {
 }
 async function lerListaDaLoja(env, slug) {
   const l = (await kvJson(env, 'srv:loja:' + slug)) || {};
-  return { pedidos: Array.isArray(l.pedidos) ? l.pedidos : [], videos: Array.isArray(l.videos) ? l.videos : [], noSite: l.noSite || null, renomes: l.renomes || null };
+  return { pedidos: Array.isArray(l.pedidos) ? l.pedidos : [], videos: Array.isArray(l.videos) ? l.videos : [], noSite: l.noSite || null, renomes: l.renomes || null, trocas: l.trocas || null };
 }
 /* grava o pedido e as duas listas (a da loja e a da Central), com o resumo novo no lugar do velho */
 async function gravarServico(env, p) {
@@ -2092,12 +2311,13 @@ async function srvMeus(env, fb, email, admin, corpo) {
 /* cliente no Asaas pelo e-mail da conta; o Asaas so cobra quem tem CPF ou CNPJ (pede uma vez, depois ele lembra).
    semAvisos (a assinatura): o cliente fica sem as notificacoes do Asaas, que sao cobradas por cobranca. Quem lembra o dono
    e o proprio Ligeiro (o painel e os e-mails de lembrarFaturas, de graca) */
-async function clienteDoServico(env, email, nome, whats, documento, semAvisos) {
+async function clienteDoServico(env, email, nome, whats, documento, semAvisos, preferido) {
   const doc = String(documento || '').replace(/\D/g, '');
   if (doc && !cpfValido(doc) && !cnpjValido(doc)) return { erro: 'CPF ou CNPJ inválido. Confira os números.' };
   const lista = await asaas(env, '/customers?email=' + encodeURIComponent(email) + '&limit=10');
   const deles = (lista && Array.isArray(lista.data) ? lista.data : []).filter((c) => c && !c.deleted && String(c.email || '').toLowerCase() === email);
-  const c = deles.find((x) => x.cpfCnpj) || deles[0];
+  /* o cliente ja anotado na conta vem primeiro (com dois cadastros do mesmo e-mail, e sempre o mesmo) */
+  const c = (preferido && deles.find((x) => String(x.id) === String(preferido))) || deles.find((x) => x.cpfCnpj) || deles[0];
   const calar = semAvisos ? { notificationDisabled: true } : {};
   if (c && c.cpfCnpj) {
     if (semAvisos && c.notificationDisabled !== true) await asaas(env, '/customers/' + encodeURIComponent(c.id), 'POST', calar).catch((e) => console.error('avisos do cliente', e && e.message || e));
@@ -2180,6 +2400,11 @@ async function srvEscolherVideo(env, fb, email, admin, corpo) {
   if (id && !v) return falha(404, 'Esse vídeo não é desta loja.');
   /* escolher o que ja esta escolhido nao grava nada (as gravacoes do KV sao poucas por dia e de todos) */
   if ((l.noSite || null) === (v ? v.id : null)) return certo({ noSite: l.noSite || null });
+  /* pentest 27/11/2026: por e tirar o video do site sem parar gastava as gravacoes do dia do KV (que e de todas as lojas) */
+  const hoje = diaDeBrasilia();
+  const t = l.trocas && l.trocas.dia === hoje ? l.trocas : { dia: hoje, n: 0 };
+  if (t.n >= SRV_TROCAS_DIA) return falha(429, 'Chegou ao limite de ' + SRV_TROCAS_DIA + ' trocas do vídeo do site hoje. Amanhã libera de novo.');
+  l.trocas = { dia: hoje, n: t.n + 1 };
   l.noSite = v ? v.id : null;
   await env.CARDAPIO.put('srv:loja:' + ok.loja.slug, JSON.stringify(l));
   await videoNoSite(env, ok.loja.slug, v);

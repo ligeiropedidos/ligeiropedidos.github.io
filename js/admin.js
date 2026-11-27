@@ -616,7 +616,7 @@
       campo.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } });
       /* o que entrou, como na ficha da conta (rotulo e valor); depois o que o vincular faz e o campo */
       UI.abrirModal({ titulo: 'Vincular pagamento', corpo: el('div', { class: 'adm-ficha' }, [
-        dados([['Quem pagou', o.nome || 'Sem nome'], ['Valor', din(o.valor || 0)], ['Quando', dataBR(o.em)], ['E‑mail no Asaas', o.email ? o.email.replace('@', '@​') : 'Nenhum']]), /* o e-mail longo quebra depois do @ */
+        dados([['Quem pagou', o.nome || 'Sem nome']].concat(o.documento ? [['CPF ou CNPJ', String(o.documento)]] : [], [['Valor', din(o.valor || 0)], ['Quando', dataBR(o.em)], ['E‑mail no Asaas', o.email ? o.email.replace('@', '@​') : 'Nenhum']])), /* o e-mail longo quebra depois do @; o CPF vem escondido como no comprovante, para comparar */
         el('p', { class: 'muted pequeno', text: 'Ao vincular, o cliente no Asaas passa a ter o e‑mail da conta: os dias entram na hora e as próximas mensalidades já caem certo.' }),
         el('div', { class: 'campo' }, [el('label', { for: 'admVincularEmail', text: 'E‑mail da conta no Ligeiro' }), el('p', { class: 'ajuda', text: 'O e‑mail do Google que o dono usa para entrar no painel. Na dúvida, pergunte a ele no WhatsApp.' }), campo, sugestoes]),
         erro,

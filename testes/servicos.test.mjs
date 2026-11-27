@@ -112,7 +112,7 @@ console.log('== quem entra ==');
   ok(r.status === 200 && r.j.ok && r.j.pedidos.length === 0 && r.j.maxVideos === 10, 'dono: a lista vazia');
   ok(r.r.headers.get('Access-Control-Allow-Origin') === ORIGEM, 'CORS: o site do Ligeiro');
   r = await chamar('meus', { loja: 'zeloja' }, 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJwcm9qIiwiaXNzIjoiaHR0cHM6Ly9zZWN1cmV0b2tlbi5nb29nbGUuY29tL3Byb2oiLCJzdWIiOiJ6ZSJ9.assinatura', { origem: 'https://golpe.com' });
-  ok(r.r.headers.get('Access-Control-Allow-Origin') === 'null', 'CORS: outro site nao le a resposta');
+  ok(r.r.headers.get('Access-Control-Allow-Origin') === null, 'CORS: outro site nao le a resposta (sem o cabecalho)');
   ok(bancoLidas.length === 0, 'nada lido do banco (o dono vem da etiqueta do KV)');
   for (const rota of ['central', 'criar', 'etapa', 'entregar', 'reembolsar']) {
     const x = await chamar(rota, { id: 'a'.repeat(20), loja: 'zeloja', servico: 'logo', whatsapp: '13999990000' }, 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJwcm9qIiwiaXNzIjoiaHR0cHM6Ly9zZWN1cmV0b2tlbi5nb29nbGUuY29tL3Byb2oiLCJzdWIiOiJ6ZSJ9.assinatura');
@@ -394,6 +394,16 @@ console.log('== trocar o nome do video (dono) ==');
   ok(r.status === 429, 'renomear: o limite vale tambem para a Central (protege a cota)');
   const lojaDepois = JSON.parse(kv.get('srv:loja:outra').valor);
   ok(Array.isArray(lojaDepois.pedidos) && lojaDepois.pedidos.length >= 1, 'renomear: a lista de pedidos da loja continua inteira');
+  /* pentest 27/11/2026: por e tirar o video do site tem teto por dia (cada troca sao 3 gravacoes no KV, que e de todas as lojas) */
+  {
+    const tkDono = 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJwcm9qIiwiaXNzIjoiaHR0cHM6Ly9zZWN1cmV0b2tlbi5nb29nbGUuY29tL3Byb2oiLCJzdWIiOiJvdXRybyJ9.assinatura';
+    let ult = null, boas = 0;
+    for (let i = 0; i < 40; i++) { ult = await chamar('video', { loja: 'outra', video: i % 2 ? vid.id : null }, tkDono); if (ult.status === 200) boas++; else break; }
+    ok(ult.status === 429 && boas >= 30 && boas <= 31, 'video do site: passa de 30 trocas no dia: 429 (' + boas + ' passaram, ' + JSON.stringify(ult.j).slice(0, 120) + ')');
+    ok(JSON.parse(kv.get('srv:loja:outra').valor).trocas.n === 30, 'video do site: a contagem para em 30');
+    const lista = JSON.parse(kv.get('srv:loja:outra').valor);
+    ok(Array.isArray(lista.videos) && lista.videos.some((x) => x.id === vid.id) && lista.renomes && lista.renomes.n === 20, 'video do site: a lista de videos e a contagem dos nomes continuam inteiras');
+  }
 }
 
 console.log('\n' + (total - falhas) + ' de ' + total + ' passaram');

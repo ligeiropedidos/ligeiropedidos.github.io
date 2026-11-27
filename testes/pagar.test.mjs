@@ -270,6 +270,7 @@ ok(j.precos.mensal === 3990 && j.precos.anual === 39900 && j.planosCertos === tr
 ok(/^\d{4}-\d{2}-\d{2}$/.test(j.versao) && j.recursos.indexOf('pagar') >= 0 && j.chavePix === true, '/saude diz a versao, que sabe gerar o pagamento e que a conta tem chave Pix');
 ok(JSON.stringify(j).indexOf('chave') < 0 || JSON.stringify(j).indexOf(env.ASAAS_KEY + '"') < 0, '/saude nao mostra a chave do Asaas');
 ok(j.avisoDoAsaas === 'ok' && j.contaAprovada === true && j.recursos.indexOf('historico') >= 0, '/saude: o aviso do Asaas esta ligado (o de outro sistema, parado, nao conta), a conta esta aprovada e o mensageiro sabe mostrar os pagamentos');
+ok(j.linksLigados === 4, '/saude: conta todos os links de pagamento ligados (4), de qualquer tipo e preco: por eles um estranho paga com o e-mail de outra conta');
 ok(j.linksForaDoPreco === 2 && JSON.stringify(j).indexOf('Mensal antigo') < 0 && JSON.stringify(j).indexOf('workers.dev') < 0, '/saude: conta 2 links de assinatura ligados com preco antigo (o de R$ 39,90, o avulso e o desligado nao contam), sem mostrar nome nem endereco');
 /* os precos do site e os do mensageiro sao os mesmos (mudou um, muda o outro) */
 const cfgTxt = fs.readFileSync(path.join(aqui, '..', 'js', 'config.js'), 'utf8');

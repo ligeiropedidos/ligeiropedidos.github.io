@@ -376,7 +376,7 @@ ok(r.status === 403, 'login da equipe nao mexe na assinatura: 403');
 r = await pedir('simular', {}, null, 'https://ligeiropedidos.com.br', 'OPTIONS');
 ok(r.status === 204 && r.headers.get('Access-Control-Allow-Origin') === 'https://ligeiropedidos.com.br', 'o site pergunta antes (CORS): liberado so para o site');
 r = await pedir('simular', {}, null, 'https://golpe.com', 'OPTIONS');
-ok(r.headers.get('Access-Control-Allow-Origin') === 'null', 'outro site: o navegador nao deixa chamar');
+ok(r.headers.get('Access-Control-Allow-Origin') === null, 'outro site: o navegador nao deixa chamar (sem o cabecalho; antes ia null)');
 r = await pedir('apagar-tudo', {}, 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJwcm9qIiwiaXNzIjoiaHR0cHM6Ly9zZWN1cmV0b2tlbi5nb29nbGUuY29tL3Byb2oiLCJzdWIiOiJkb25vIn0.assinatura');
 ok(r.status === 404, 'rota que nao existe: 404');
 r = await pedir('trocar', { planoId: 'duas', tipo: 'mensal' }, 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJwcm9qIiwiaXNzIjoiaHR0cHM6Ly9zZWN1cmV0b2tlbi5nb29nbGUuY29tL3Byb2oiLCJzdWIiOiJkb25vIn0.assinatura');
