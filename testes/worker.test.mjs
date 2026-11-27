@@ -2205,12 +2205,13 @@ console.log('18/11/2026: envio pelos Correios (CEP pela borda, frete pela tabela
 console.log('18/11/2026: frete automatico pelo Melhor Envio (PAC e SEDEX de verdade, a cotacao do site nunca vale)');
 {
   const fetchAntesME = globalThis.fetch;
-  let cotacoes = 0, ultimoCorpo = null, ultimosCabecalhos = null, foraDoAr = false;
+  let cotacoes = 0, ultimoCorpo = null, ultimosCabecalhos = null, foraDoAr = false, limiteME = false;
   globalThis.fetch = async (u, o) => {
     const url = String(u);
     if (url.indexOf('/api/v2/me/shipment/calculate') >= 0) {
       cotacoes++;
       ultimoCorpo = JSON.parse(o.body); ultimosCabecalhos = o.headers;
+      if (limiteME) return new Response('calma', { status: 429 });
       if (foraDoAr) return new Response('erro', { status: 500 });
       if (ultimoCorpo.to.postal_code === '69999999') return new Response(JSON.stringify([{ id: 1, name: 'PAC', error: 'Não atende' }, { id: 2, name: 'SEDEX', error: 'Não atende' }]), { status: 200 });
       const n = ultimoCorpo.products[0].quantity;
@@ -2283,6 +2284,48 @@ console.log('18/11/2026: frete automatico pelo Melhor Envio (PAC e SEDEX de verd
   const ra6 = await pedirA(wc2, { tipo: 'correios', servico: 'pac' }, '13999990096', '10.89.1.6', { endereco: { cep: '01310-100', rua: 'Av Paulista', numero: '1000', bairro: 'Bela Vista', cidade: 'São Paulo' } }); const ja6 = await ra6.json().catch(() => ({}));
   const ga6 = ja6 && ja6.pedido ? db.get('lojas/dom-conizza/pedidos/' + ja6.pedido.id) : null;
   ok(ra6.status === 200 && ga6 && ga6.taxaEntrega === 1500 && !ga6.envio.auto, 'Melhor Envio fora do ar com tabela: vale a tabela da loja (reserva)');
+  /* pentest 27/11/2026 (envio) */
+  foraDoAr = false;
+  Object.assign(lojaA, { envio: { tabela: {}, gratisAcima: 0 } });
+  kv.mapa.delete('loja:dom-conizza');
+  const wg = await workerNovo();
+  const ra7 = await pedirA(wg, { tipo: 'correios', servico: 'pac' }, '13999990097', '10.89.1.7', { itens: [{ produtoId: 'p1', quantidade: 20 }, { produtoId: 'p1', quantidade: 20 }, { produtoId: 'p1', quantidade: 20 }, { produtoId: 'p1', quantidade: 1 }] }); const ja7 = await ra7.json().catch(() => ({}));
+  ok(ra7.status === 422 && /grande demais/.test(String(ja7.erro || '')), 'mais de 60 pecas no frete automatico: recusa e manda falar com a loja (antes a cliente pagava o frete de 60)');
+  {
+    const guardado = new Map();
+    globalThis.caches = { default: {
+      async match(req) { const v = guardado.get(req.url); return v === undefined ? undefined : new Response(v); },
+      async put(req, res) { guardado.set(req.url, await res.text()); },
+      async delete(req) { return guardado.delete(req.url); },
+    } };
+    const daCasa = { env: envME, headers: { 'CF-Connecting-IP': '10.89.3.1' } };
+    const wl1 = await workerNovo();
+    const antesCot = cotacoes; let boas = 0;
+    for (let i = 0; i < 30; i++) { const r = await chamar(wl1, '/frete/dom-conizza/' + String(30000000 + i) + '/1', daCasa); if (r.status === 200) boas++; }
+    await esperarFundo();
+    ok(boas === 30 && cotacoes - antesCot === 30, '30 cotacoes novas do mesmo endereco de internet: todas atendidas');
+    /* outra copia do mensageiro (memoria zerada): a conta veio do cache da borda */
+    const wl2 = await workerNovo();
+    const r31 = await chamar(wl2, '/frete/dom-conizza/30000099/1', daCasa);
+    ok(r31.status === 429 && cotacoes - antesCot === 30, 'a 31a cotacao nova, em OUTRA copia do mensageiro: "devagar", sem perguntar ao Melhor Envio (antes cada copia contava sozinha)');
+    const rGuardada = await chamar(wl2, '/frete/dom-conizza/30000000/1', daCasa); const jGuardada = await rGuardada.json();
+    ok(rGuardada.status === 200 && Array.isArray(jGuardada.opcoes) && jGuardada.opcoes.length === 2 && cotacoes - antesCot === 30, 'a cotacao que ja estava guardada continua saindo (nao conta no limite)');
+    const rVizinho = await chamar(wl2, '/frete/dom-conizza/30000098/1', { env: envME, headers: { 'CF-Connecting-IP': '10.89.3.2' } });
+    ok(rVizinho.status === 200 && cotacoes - antesCot === 31, 'outro endereco de internet cota normalmente');
+    ok(JSON.stringify([...guardado.keys()]).indexOf('10.89.3') < 0, 'o endereco de internet nao fica escrito na chave do cache');
+    globalThis.caches.default.match = async () => { throw new Error('cache fora do ar'); };
+    const rDefeito = await chamar(wl2, '/frete/dom-conizza/30000097/1', { env: envME, headers: { 'CF-Connecting-IP': '10.89.3.4' } });
+    ok(rDefeito.status === 200, 'cache com defeito nunca barra ninguem');
+    delete globalThis.caches;
+    /* o Melhor Envio pede calma (429): 1 minuto sem perguntar de novo */
+    const wp = await workerNovo();
+    limiteME = true;
+    const antes429 = cotacoes;
+    const rp1 = await chamar(wp, '/frete/dom-conizza/30000200/1', { env: envME, headers: { 'CF-Connecting-IP': '10.89.3.3' } }); const jp1 = await rp1.json();
+    limiteME = false;
+    const rp2 = await chamar(wp, '/frete/dom-conizza/30000201/1', { env: envME, headers: { 'CF-Connecting-IP': '10.89.3.3' } }); const jp2 = await rp2.json();
+    ok(jp1.opcoes === null && jp2.opcoes === null && cotacoes - antes429 === 1, 'Melhor Envio respondeu 429: a proxima cotacao nem pergunta (1 minuto de pausa), e o site cai na tabela da loja');
+  }
   foraDoAr = false;
   globalThis.fetch = fetchAntesME;
   Object.assign(lojaA, { aceitaEntrega: true, enviaCorreios: false });

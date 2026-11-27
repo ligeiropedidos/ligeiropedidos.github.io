@@ -1367,7 +1367,7 @@
     var abrir = el('a', { class: 'btn btn-fantasma loja-real-botao', href: UI.linkDoSite(lista[0].caminho), target: '_blank', rel: 'noopener' }, [UI.iconeLinha('loja'), 'Abrir a loja']);
     var texto = el('p', { class: 'muted' });
     /* 18/11/2026: o texto diz "o atendimento no WhatsApp e comigo": o botao fica ali mesmo (so na versao "Quem faz o Ligeiro") */
-    var falarComigo = cfg().whatsappLigeiro ? el('a', { class: 'btn btn-fantasma loja-real-botao', href: linkWhats(), target: '_blank', rel: 'noopener', hidden: true }, [UI.iconeLinha('conversa'), 'Falar comigo no WhatsApp']) : null;
+    var falarComigo = cfg().whatsappLigeiro ? el('a', { class: 'btn btn-fantasma loja-real-botao', href: linkWhats(), target: '_blank', rel: 'noopener', hidden: true }, [UI.iconeLinha('conversa'), el('span', {}, ['Falar', el('span', { class: 'so-folga', text: ' comigo' }), ' no WhatsApp'])]) : null; /* 27/11/2026: no celular estreito o nome curto (ver .so-folga) */
     var kickerClientes = el('div', { class: 'kicker' });
     var tituloClientes = el('h2');
     var botoes = el('div', { class: 'clientes-botoes', role: 'group', 'aria-label': 'Escolha a loja' });
@@ -1397,7 +1397,9 @@
         : 'É a loja da ' + lista[0].nome + ' montada no Ligeiro, do jeito que o cliente abre no celular.';
       UI.limpar(abrir);
       abrir.appendChild(UI.iconeLinha('loja'));
-      abrir.appendChild(document.createTextNode(soNossa ? 'Abrir a loja da ' + lista[0].nome : 'Abrir a loja'));
+      /* 27/11/2026: com a letra do iPhone, "Abrir a loja da Dom Conizza" quebrava em 2 linhas no iPhone de 375 px (e os dois
+         botoes no celular de 360 e de 320). No celular estreito fica o nome curto, numa linha so (ver .so-folga) */
+      abrir.appendChild(soNossa ? el('span', {}, ['Abrir a loja', el('span', { class: 'so-folga', text: ' da ' + lista[0].nome })]) : document.createTextNode('Abrir a loja'));
       if (falarComigo) falarComigo.hidden = !soNossa;
       UI.limpar(botoes);
       botoes.hidden = lista.length < 2;

@@ -74,7 +74,7 @@
 /* o primeiro e para onde volta o "Conectar Mercado Pago". O github.io fica para quem ainda tem a copia velha do site
    guardada no aparelho (o proprio site leva para o dominio novo na visita seguinte) */
 /* versao deste arquivo: aparece em /recursos para conferir de fora que o mensageiro colado no Cloudflare e o mais novo */
-const VERSAO_MENSAGEIRO = '2026-11-19e';
+const VERSAO_MENSAGEIRO = '2026-11-27';
 const ORIGENS = ['https://ligeiropedidos.com.br', 'https://www.ligeiropedidos.com.br', 'https://ligeiropedidos.github.io', 'http://localhost:8765'];
 const MP = 'https://api.mercadopago.com';
 const ADMIN = 'ligeiro.pedidos@gmail.com';
@@ -141,9 +141,32 @@ function horasAtrasDeLondres(uf) {
 const SLUG = /^[a-z0-9-]{1,60}$/;
 /* memoria do worker: dura enquanto o Cloudflare deixa ele ligado (minutos). Nunca e a unica copia de nada. */
 const MEM = {
-  cupons: {}, google: null, mp: {}, lojas: {}, vitrine: null, atualizando: {}, montando: {}, pausa: null, pausaGravadaEm: 0, pausaConferidaEm: 0, vapid: null, jwt: {}, quem: {}, avisados: {}, inscritos: {}, cartao: {}, vezes: {}, publicando: {}, estoque: {}, estoqueLendo: {} };
+  cupons: {}, google: null, mp: {}, lojas: {}, vitrine: null, atualizando: {}, montando: {}, pausa: null, pausaGravadaEm: 0, pausaConferidaEm: 0, vapid: null, jwt: {}, quem: {}, avisados: {}, inscritos: {}, cartao: {}, vezes: {}, publicando: {}, estoque: {}, estoqueLendo: {}, mePausa: 0 };
 /* Conta quantas vezes uma chave (IP, loja) chamou numa janela de tempo. Serve para barrar quem gasta o banco gratis
    de proposito (loja inventada, publicar em sequencia). Vale por copia do worker; o grosso fica pela regra do banco. */
+/* pentest 27/11/2026 (envio): o demais() conta por copia do mensageiro, e a Cloudflare sobe varias: no ar, 90 pedidos de
+   frete seguidos do mesmo endereco passaram sem nenhum "devagar" (o limite e 60). Aqui a conta vale tambem no cache da
+   borda, que e de graca e e o mesmo para as copias do mesmo datacenter. Sem cache (nos testes) vale so a memoria; cache
+   com defeito nunca barra ninguem. A chave vai embaralhada (o endereco de internet nao fica escrito no cache) */
+async function demaisNaBorda(chave, maximo, janelaMs) {
+  if (demais(chave, maximo, janelaMs)) return true;
+  const cache = typeof caches !== 'undefined' && caches && caches.default ? caches.default : null;
+  if (!cache) return false;
+  try {
+    const b = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(chave))));
+    let h = '';
+    for (let i = 0; i < 16; i++) h += b[i].toString(16).padStart(2, '0');
+    const k = new Request('https://borda.ligeiropedidos.com.br/limite/' + h);
+    const agora = Date.now();
+    const g = await cache.match(k);
+    const j = g ? await g.json().catch(() => null) : null;
+    const vale = !!j && Number(j.ate) > agora;
+    const n = vale ? Number(j.n) || 0 : 0, ate = vale ? Number(j.ate) : agora + janelaMs;
+    if (n >= maximo) return true;
+    await cache.put(k, new Response(JSON.stringify({ n: n + 1, ate: ate }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=' + Math.max(1, Math.ceil((ate - agora) / 1000)) } }));
+    return false;
+  } catch (_) { return false; }
+}
 function demais(chave, maximo, janelaMs) {
   const agora = Date.now();
   const lista = (MEM.vezes[chave] || []).filter((t) => agora - t < janelaMs);
@@ -2787,7 +2810,7 @@ export default {
           const cacheCep = typeof caches !== 'undefined' && caches.default ? caches.default : null;
           const guardadoCep = cacheCep ? await cacheCep.match(chaveCep).catch(() => null) : null;
           if (guardadoCep) return pronto(await guardadoCep.text(), 'public, max-age=86400');
-          if (demais('cep-ip:' + ipDaCasa(request.headers.get('CF-Connecting-IP')), 60, 10 * 60 * 1000)) return json({ borda: 1, erro: 'devagar' }, 429);
+          if (await demaisNaBorda('cep-ip:' + ipDaCasa(request.headers.get('CF-Connecting-IP')), 60, 10 * 60 * 1000)) return json({ borda: 1, erro: 'devagar' }, 429);
           const rCep = await fetch('https://viacep.com.br/ws/' + mCep[1] + '/json/', { headers: { Accept: 'application/json' } }).catch(() => null);
           const dCep = rCep && rCep.ok ? await rCep.json().catch(() => null) : null;
           if (!dCep) return json({ borda: 1, erro: 'fora' }, 502);
@@ -2802,7 +2825,8 @@ export default {
            loja ou com o Melhor Envio fora: opcoes vazias e o site usa a tabela da loja (se tiver) */
         const mFrete = caminho.match(/^\/frete\/([a-z0-9-]{1,60})\/(\d{8})\/(\d{1,2})$/);
         if (mFrete) {
-          if (demais('frete-ip:' + ipDaCasa(request.headers.get('CF-Connecting-IP')), 60, 10 * 60 * 1000)) return json({ borda: 1, erro: 'devagar' }, 429);
+          const casaF = ipDaCasa(request.headers.get('CF-Connecting-IP'));
+          if (await demaisNaBorda('frete-ip:' + casaF, 60, 10 * 60 * 1000)) return json({ borda: 1, erro: 'devagar' }, 429);
           const itemF = await lerLoja(env, ctx, mFrete[1]);
           let lojaF = null;
           if (itemF.existe) { try { lojaF = JSON.parse(itemF.corpo).loja; } catch (_) { lojaF = null; } }
@@ -2811,7 +2835,10 @@ export default {
           if (!autoF) return json({ borda: 1, auto: false, opcoes: null }, 200, { 'Cache-Control': 'no-store' });
           /* ?i=produto:quantidade,... (o carrinho, para pesar cada item); sem ele, so a quantidade do caminho */
           const itensF = String(url.searchParams.get('i') || '').split(',').slice(0, 30).map((x) => { const m = /^([A-Za-z0-9_-]{1,60}):(\d{1,2})$/.exec(x); return m ? { produtoId: m[1], quantidade: Number(m[2]) } : null; }).filter(Boolean);
-          const opcoesF = await cotarFrete(env, ctx, lojaF, mFrete[2], itensF.length ? itensF : Number(mFrete[3]));
+          /* cotacao NOVA (que ainda nao esta guardada) gasta uma pergunta ao Melhor Envio, na conta do Ligeiro: no maximo 30
+             por endereco de internet a cada 10 minutos. A que ja esta guardada nao conta */
+          const opcoesF = await cotarFrete(env, ctx, lojaF, mFrete[2], itensF.length ? itensF : Number(mFrete[3]), casaF);
+          if (opcoesF === 'devagar') return json({ borda: 1, erro: 'devagar' }, 429);
           return json({ borda: 1, auto: true, opcoes: opcoesF }, 200, { 'Cache-Control': 'no-store' });
         }
         if (caminho === '/vitrine') {
@@ -3355,6 +3382,9 @@ export default {
           let cotadoPed = null;
           if (REGRAS.enviaCorreios(l) && REGRAS.cepDaLoja(l) && env.MELHOR_ENVIO_TOKEN) {
             const itensPed = (Array.isArray(dados.itens) ? dados.itens : []).slice(0, 60).map((it) => ({ produtoId: String((it && it.produtoId) || ''), quantidade: Math.round(Number(it && it.quantidade) || 0) }));
+            /* pentest 27/11/2026: o frete automatico pesa ate 60 pecas (REGRAS.pacotesDoCarrinho), e o pedido aceita ate 40
+               itens de 20. Com mais de 60 pecas a cliente pagava o frete de 60 e a loja postava o resto por conta dela */
+            if (itensPed.reduce((s, it) => s + Math.max(0, it.quantidade), 0) > 60) return json({ erro: 'Pedido grande demais para o frete automático dos Correios. Fale com a loja no WhatsApp para combinar o envio.' }, 422);
             const opcoesPed = await cotarFrete(env, ctx, l, (dados.endereco || {}).cep, itensPed);
             if (opcoesPed && opcoesPed.length) {
               cotadoPed = pediuServico ? opcoesPed.find((o) => o.servico === pediuServico) || null : opcoesPed[0];
@@ -3822,7 +3852,7 @@ async function pausaAtiva(env) {
    Devolve [{ servico, valor, prazo }] do mais barato ao mais caro, ou null (sem token, sem CEP ou fora do ar) */
 const ME_SERVICOS = { 1: 'pac', 2: 'sedex' };
 const ME_CONTATO = 'Ligeiro (ligeiro.pedidos@gmail.com)';
-async function cotarFrete(env, ctx, loja, cepDestino, itensOuPecas) {
+async function cotarFrete(env, ctx, loja, cepDestino, itensOuPecas, casa) {
   const origem = REGRAS.cepDaLoja(loja);
   const destino = REGRAS.soNumerosDoCep(cepDestino);
   if (!env.MELHOR_ENVIO_TOKEN || !origem || destino.length !== 8) return null;
@@ -3835,6 +3865,10 @@ async function cotarFrete(env, ctx, loja, cepDestino, itensOuPecas) {
   if (guardado) {
     try { const lista = JSON.parse(await guardado.text()); if (Array.isArray(lista)) return lista.map(REGRAS.cotacaoValida).filter(Boolean); } catch (_) { /* cota de novo */ }
   }
+  /* pentest 27/11/2026: o Melhor Envio pediu calma (429): 1 minuto sem perguntar (antes cada toque insistia e o bloqueio
+     so aumentava). Enquanto isso vale a tabela da loja, ou "tente de novo" */
+  if (MEM.mePausa && Date.now() < MEM.mePausa) return null;
+  if (casa && (await demaisNaBorda('cota-ip:' + casa, 30, 10 * 60 * 1000))) return 'devagar';
   const base = String(env.MELHOR_ENVIO_URL || 'https://melhorenvio.com.br').replace(/\/+$/, '');
   const corpo = {
     from: { postal_code: origem },
@@ -3852,6 +3886,7 @@ async function cotarFrete(env, ctx, loja, cepDestino, itensOuPecas) {
       signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined,
     });
   } catch (_) { return null; }
+  if (resposta && resposta.status === 429) MEM.mePausa = Date.now() + 60 * 1000;
   if (!resposta || !resposta.ok) { console.log('melhor envio: ' + (resposta ? resposta.status : 'sem resposta')); return null; }
   const lista = await resposta.json().catch(() => null);
   if (!Array.isArray(lista)) return null;

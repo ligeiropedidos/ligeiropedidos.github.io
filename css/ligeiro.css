@@ -2194,6 +2194,8 @@ a.pagamento-linha:focus-visible { outline: 3px solid var(--lime-escuro); outline
    embaixo do outro e com a largura toda; no computador lado a lado */
 .loja-real-acoes { order: 2; align-self: stretch; display: flex; flex-direction: column; gap: 12px; }
 .loja-real-acoes .loja-real-botao { margin: 0; align-self: stretch; }
+/* 27/11/2026: o pedaco do nome do botao que so aparece quando ha folga (do celular de 390 px para cima) */
+@media (max-width: 389px) { .loja-real-botao .so-folga { display: none; } }
 @media (min-width: 900px) { .loja-real-acoes { flex-direction: row; flex-wrap: wrap; align-self: flex-start; } .loja-real-acoes .loja-real-botao { align-self: auto; } }
 /* a loja de tela escura (Jaci Lanches): a barra do aparelho escura, com a hora e os icones claros */
 .loja-real-tela.escura { background: #1E100A; }
