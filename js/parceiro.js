@@ -82,7 +82,10 @@
   function dataBR(d) { return new Date(d).toLocaleDateString('pt-BR'); }
 
   /* Barra do topo: marca, Entrar e Assinar. Igual em todas as paginas daqui. */
-  function barraTopo() {
+  /* opcoes.menu (27/11/2026): na pagina inicial, no computador, os atalhos "Como funciona", "Preço" e "Dúvidas" entre a marca e
+     os botoes (como os sites de produto fazem; no celular ficam escondidos, a pagina e uma rolagem so) */
+  function barraTopo(opcoes) {
+    var o = opcoes || {};
     /* "Entrar" e o botao da conta tem o mesmo desenho: ao entrar, so a bolinha troca o bonequinho pela inicial */
     var entrar = el('a', { class: 'btn btn-conta btn-entrar', href: '#/entrar' }, [el('span', { class: 'conta-bolinha sem-letra', 'aria-hidden': 'true' }), el('span', { text: 'Entrar' })]);
     /* o dedo encostou no Entrar: o banco ja comeca a baixar, e o botao do Google chega pronto mais cedo */
@@ -90,8 +93,12 @@
     /* celular pequeno (ate 360): "Assinar"; o "agora" nao cabe do lado do Entrar */
     var assinar = el('a', { class: 'btn btn-principal btn-pequeno btn-assinar', href: '#/comecar' }, [el('span', { class: 'rot-longo', text: 'Começar grátis' }), el('span', { class: 'rot-curto', text: 'Começar' })]);
     var acoes = el('div', { class: 'barra-acoes' }, [entrar, assinar]);
-    var barra = el('div', { class: 'barra-topo' }, [
+    var menu = o.menu ? el('nav', { class: 'barra-menu', 'aria-label': 'Partes da página' }, [['passos', 'Como funciona'], ['planos', 'Preço'], ['duvidas', 'Dúvidas']].map(function (x) {
+      return el('a', { href: '#' + x[0], text: x[1], onclick: function (e) { if (document.getElementById(x[0])) { e.preventDefault(); rolarAte(x[0]); } } });
+    })) : null;
+    var barra = el('div', { class: 'barra-topo' + (menu ? ' com-menu' : '') }, [
       el('a', { class: 'marca', href: '#/' }, [el('img', { class: 'mascote', src: 'img/mascote-192.webp', alt: '' }), el('span', { html: 'Ligei<span>ro</span>' })]),
+      menu,
       acoes,
     ]);
     /* logado: "Entrar" vira o botao da conta (bolinha com a inicial + "Minha conta") e "Assinar agora" sai (o plano mora em Minha conta) */
@@ -251,17 +258,33 @@
     if (/^[a-z0-9._]{2,30}$/i.test(String(c.instagramLigeiro || ''))) itens.push(el('a', { class: 'sem-quebra', href: 'https://www.instagram.com/' + c.instagramLigeiro + '/', target: '_blank', rel: 'noopener' }, [UI.iconeLinha('camera'), 'Instagram @' + c.instagramLigeiro]));
     return itens.length ? el('div', { class: 'rodape-contato' }, itens) : null;
   }
+  /* 27/11/2026: o rodape em colunas, como os sites de produto (a marca com uma frase, as paginas, o contato e o legal), no lugar
+     dos links soltos numa linha. O mesmo rodape em todas as paginas de venda (inicial, entrar, termos, privacidade) */
   function rodape() {
     var e = cfg().empresa || {};
-    var linhas = [
-      el('div', { class: 'contatos' }, [
-        el('a', { href: '#/termos', text: 'Termos de uso' }),
-        el('a', { href: '#/privacidade', text: 'Privacidade' }),
+    var coluna = function (titulo, itens) { return el('div', { class: 'rodape-col' }, [el('b', { text: titulo })].concat(itens.filter(Boolean))); };
+    var contato = contatoDoRodape();
+    var grade = el('div', { class: 'rodape-grade' }, [
+      el('div', { class: 'rodape-marca' }, [
+        el('a', { class: 'marca', href: '#/' }, [el('img', { class: 'mascote', src: 'img/mascote-192.webp', alt: '', width: '40', height: '40' }), el('span', { html: 'Ligei<span>ro</span>' })]),
+        el('p', { text: juntarFim('O link de pedidos da sua loja, com Pix automático e sem comissão.') }),
+      ]),
+      coluna('Ligeiro', [
+        el('a', { href: '#/comecar', text: 'Começar grátis' }),
         el('a', { href: '#/entrar', text: 'Minha conta' }),
         el('a', { href: '#/cidades', text: 'Lojas da cidade' }),
       ]),
-      /* 18/11/2026: como falar com quem faz o Ligeiro, escrito por extenso (quem chega pelo anuncio procura antes de confiar) */
-      contatoDoRodape(),
+      coluna('Legal', [
+        el('a', { href: '#/termos', text: 'Termos de uso' }),
+        el('a', { href: '#/privacidade', text: 'Privacidade' }),
+      ]),
+      /* 18/11/2026: como falar com quem faz o Ligeiro, escrito por extenso (quem chega pelo anuncio procura antes de confiar).
+         No celular esta coluna ocupa a linha inteira (o numero e o @ nao cabem em meia tela) */
+      contato ? coluna('Fale com a gente', [].slice.call(contato.children)) : null,
+    ]);
+    if (contato) grade.lastChild.classList.add('rodape-col-contato');
+    var linhas = [
+      grade,
       /* a cidade ("Juquiá, SP") e o CNPJ nunca se partem no meio da linha */
       el('div', { class: 'ligeiro' }, ['Ligeiro: pedido ligeiro, sem comissão · ', el('span', { class: 'sem-quebra', text: e.cidade || 'Juquiá, SP' }), e.nome ? ' · ' + e.nome : '', e.cnpj ? el('span', { class: 'sem-quebra', text: ' · CNPJ ' + e.cnpj }) : '']),
     ];
@@ -286,20 +309,57 @@
       lista.push(el('button', { class: 'btn btn-fantasma btn-video' + (grande ? '' : ' btn-pequeno'), type: 'button', onclick: abrirVideo }, [
         el('span', { class: 'video-play', 'aria-hidden': 'true' }), el('span', { text: 'Ver como funciona' }), el('span', { class: 'video-tempo', text: '20 s' }), /* o video rapido (08/10/2026): 19,7 s */
       ]));
-      /* prova na hora, sem cadastro: desce ate os clientes do Ligeiro, lojas de verdade para abrir e pedir (so no topo) */
-      if (grande) {
-        /* as logos dos clientes empilhadas (como os sites que estao comecando mostram quem usa; carrossel com 2 logos so as
-           repetiria), crescendo sozinha quando entra cliente; sem logo, o icone da loja */
-        var pilha = el('span', { class: 'clientes-pilha', 'aria-hidden': 'true' });
-        var pintarPilha = function (lojas) {
-          UI.limpar(pilha);
-          lojas.filter(function (c) { return c.logo; }).slice(0, 5).forEach(function (c) { pilha.appendChild(el('img', { src: c.logo, alt: '', width: '28', height: '28', decoding: 'async' })); });
-          if (!pilha.children.length) pilha.appendChild(UI.iconeLinha('loja'));
-        };
-        pintarPilha(clientesDoLigeiro(pintarPilha));
-        lista.push(el('a', { class: 'link-loja-real', href: '#clientes', onclick: function (e) { e.preventDefault(); rolarAte('clientes'); } }, [pilha, el('span', { text: 'Ver uma loja funcionando' })]));
+      return el('div', { class: 'pilha chamada' + (grande ? ' chamada-topo' : '') }, lista);
+    }
+
+    /* 27/11/2026: o produto na primeira tela (os sites de produto mostram o produto, nao so texto). O celular com a loja de
+       exemplo como o cliente ve (a foto da loja de verdade, a mesma do passo 1) e, por cima,
+       os avisos de pedido chegando, um de cada vez, no formato e com os textos que o mensageiro manda. Nada fica em cima do
+       celular alem do aviso, que desce de dentro da tela como no iPhone. Embaixo, o caminho para a loja de verdade */
+    var AVISOS_DO_TOPO = [
+      ['Pix pago! Senha 42', 'R$ 46,00 · Entrega · Toque para abrir'],
+      ['Pix pago! Senha 43', 'R$ 62,00 · Retirada · Toque para abrir'],
+      ['Pix pago! Senha 44', 'R$ 37,00 · Entrega · Toque para abrir'],
+    ];
+    var pararAvisos = function () { /* sem ciclo ligado */ };
+    function produtoDoTopo() {
+      var titulo = el('b', { text: AVISOS_DO_TOPO[0][0] }), corpoAviso = el('span', { class: 'mini-aviso-corpo', text: AVISOS_DO_TOPO[0][1] });
+      var aviso = el('span', { class: 'mini-aviso heroi-banner' }, [
+        fotoDoExemplo('aviso-icone', 'mini-aviso-icone', [72, 72]),
+        el('span', { class: 'mini-aviso-texto' }, [el('span', { class: 'mini-aviso-linha' }, [titulo, el('small', { text: 'agora' })]), corpoAviso]),
+      ]);
+      var celular = celularAberto('heroi-cel passo-cel-loja', [fotoDaLojaExemplo(false), aviso]);
+      /* o ciclo: o aviso desce, fica 3,8 s, sobe, e 1,4 s depois vem o proximo. Para com a aba escondida e quando a pagina sai */
+      var i = 0, relogio = 0, vivo = true;
+      function mostrar() {
+        if (!vivo) return;
+        if (!aviso.isConnected) { relogio = setTimeout(mostrar, 600); return; }
+        if (document.hidden) { relogio = setTimeout(mostrar, 1500); return; }
+        titulo.textContent = AVISOS_DO_TOPO[i][0]; corpoAviso.textContent = AVISOS_DO_TOPO[i][1];
+        aviso.classList.add('visivel');
+        relogio = setTimeout(esconder, 3800);
       }
-      return el('div', { class: 'pilha chamada' }, lista);
+      function esconder() {
+        if (!vivo) return;
+        aviso.classList.remove('visivel');
+        i = (i + 1) % AVISOS_DO_TOPO.length;
+        relogio = setTimeout(mostrar, 1400);
+      }
+      relogio = setTimeout(mostrar, 900);
+      pararAvisos = function () { vivo = false; clearTimeout(relogio); };
+      /* as logos dos clientes empilhadas (como os sites que estao comecando mostram quem usa), crescendo sozinha quando entra
+         cliente; sem logo, o icone da loja. Desce ate os clientes do Ligeiro, lojas de verdade para abrir e pedir */
+      var pilha = el('span', { class: 'clientes-pilha', 'aria-hidden': 'true' });
+      var pintarPilha = function (lojas) {
+        UI.limpar(pilha);
+        lojas.filter(function (c) { return c.logo; }).slice(0, 5).forEach(function (c) { pilha.appendChild(el('img', { src: c.logo, alt: '', width: '28', height: '28', decoding: 'async' })); });
+        if (!pilha.children.length) pilha.appendChild(UI.iconeLinha('loja'));
+      };
+      pintarPilha(clientesDoLigeiro(pintarPilha));
+      return el('div', { class: 'heroi-produto' }, [
+        el('div', { class: 'heroi-vitrine', 'aria-hidden': 'true' }, [celular]),
+        el('a', { class: 'link-loja-real', href: '#clientes', onclick: function (e) { e.preventDefault(); rolarAte('clientes'); } }, [pilha, el('span', { text: 'Ver uma loja funcionando' })]),
+      ]);
     }
 
     /* Comercial por cima da pagina: o video so baixa quando a pessoa clica (a pagina nao fica mais pesada) */
@@ -371,16 +431,7 @@
       if (tocar && tocar.catch) tocar.catch(function () { /* navegador pediu toque: os controles ficam na tela */ });
     }
 
-    /* o selo do topo: as vagas de loja que restam (de verdade; ver vagasAbertas). Leva aos planos */
-    function seloFundador() {
-      /* 18/11/2026: o selo de vagas saiu ("restam 11" de 12 lia como truque e entregava que havia 1 loja) */
-      return null;
-      var c = vagasAbertas();
-      if (!c) return null;
-      return el('a', { class: 'selo selo-fundador', href: '#planos', onclick: function (e) { if (document.getElementById('planos')) { e.preventDefault(); rolarAte('planos'); } } }, [el('span', { class: 'estrela', 'aria-hidden': 'true' }, [UI.iconeLinha('ampulheta')]), 'Vagas limitadas: restam ' + c.restam]);
-    }
-
-    raiz.appendChild(barraTopo());
+    raiz.appendChild(barraTopo({ menu: true }));
 
     /* o que o dono manda no WhatsApp se reveza no titulo: cardapio (comida) e catalogo (comercio). Todas as palavras no
        mesmo lugar da grade (a mais larga reserva o espaco: a linha nao pula) e a troca e so opacidade e deslize (anima
@@ -459,7 +510,12 @@
       [f.nome, f.whatsapp, f.loja].forEach(function (x) { x.input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); enviar(); } }); });
       /* o topo do formulario, limpo como nos sites profissionais (07/10/2026: ele nao gostou da faixa verde com o mascotinho
          dentro do cartao): titulo e frase de apoio no proprio cartao, no meio */
-      cartao.appendChild(el('div', { class: 'montamos-topo' }, [statusAtendimento(), el('h2', { id: 'montamosTitulo' }, ['Quer a sua loja ', el('span', { text: 'pronta' }), '?']), el('p', { text: 'A gente monta tudo e chama você no WhatsApp.' })]));
+      /* 27/11/2026: no computador o cartao fica deitado embaixo do topo e o mascote vem ao lado do titulo (e ele quem monta a
+         loja); no celular o mascote continua la em cima, no topo da pagina, e este some (o texto fica direto no topo do cartao) */
+      cartao.appendChild(el('div', { class: 'montamos-topo' }, [
+        el('img', { class: 'montamos-mascote', src: 'img/mascote.webp', alt: '', width: '112', height: '112', decoding: 'async' }),
+        el('div', { class: 'montamos-topo-texto' }, [statusAtendimento(), el('h2', { id: 'montamosTitulo' }, ['Quer a sua loja ', el('span', { text: 'pronta' }), '?']), el('p', { text: 'A gente monta tudo e chama você no WhatsApp.' })]),
+      ]));
       cartao.appendChild(el('div', { class: 'grade-form' }, [f.nome, f.whatsapp, f.loja]));
       cartao.appendChild(botao);
       cartao.appendChild(seguro);
@@ -468,16 +524,15 @@
 
     /* ---------- heroi ---------- */
     var porCardapio = window.LigeiroVariante === 'cardapio';
-    var seloLojas = el('span', { class: 'selo', hidden: true });
-    /* os selos do topo: o de fundador (so com vaga) e o de lojas (so com 5 ou mais). Sem nenhum, a linha some (senao ficava o vao) */
-    var seloFund = seloFundador();
-    /* 17/11/2026: o preco como argumento logo no topo ("um dos menores", nunca "o menor": ha catalogo de R$ 39 e gratis com
-       limite). Leva para o bloco do preco, onde as barras mostram a prova */
-    var seloPreco = el('a', { class: 'selo selo-preco', href: '#planos', onclick: function (e) { if (document.getElementById('planos')) { e.preventDefault(); rolarAte('planos'); } } }, [UI.iconeLinha('cupom'), 'Um dos menores preços do mercado']);
-    /* 18/11/2026: "quem fica com o meu dinheiro?" respondido logo no topo (antes so nas duvidas, la embaixo) */
-    var seloDinheiro = el('span', { class: 'selo selo-dinheiro' }, [UI.iconeLinha('cadeado'), 'Seu dinheiro não passa pelo Ligeiro']);
-    var selosTopo = el('div', { class: 'vender-selos' }, [seloDinheiro, seloPreco, seloFund, seloLojas]);
+    /* 27/11/2026: embaixo dos botoes, uma lista curta do que tira o medo de comecar (antes eram a frase de garantia, o link e dois
+       selos, cada um de um jeito). O "3 minutos" continua no topo: e a promessa principal. A linha das lojas so com 5 ou mais */
+    var linhaLojas = el('li', { hidden: true });
+    var garantias = el('ul', { class: 'heroi-lista' }, ['Loja pronta em 3\u00a0minutos', 'Sem cartão de crédito e sem\u00a0fidelidade', 'Seu dinheiro não passa pelo\u00a0Ligeiro'].map(function (t) {
+      return el('li', {}, [el('span', { text: t })]); /* o check e desenhado pelo CSS (a bolinha lima) */
+    }).concat([linhaLojas]));
     var capa = el('div', { class: 'vender-capa' }, [
+      /* no celular o mascote abre a pagina, grande, no meio (escolha do Mateus desde 07/10/2026); no computador ele fica ao lado
+         do titulo do cartao "Quer a sua loja pronta?" */
       el('div', { class: 'heroi-mascote-caixa' }, el('img', { class: 'heroi-mascote', src: 'img/mascote.webp', alt: 'Mascote do Ligeiro: um rato chef com um pedido na bandeja e o celular na mão' })),
       el('div', { class: 'heroi-texto' }, [
         /* nome de marca nunca parte no meio ("Anota" numa linha e "AI" na outra) */
@@ -491,24 +546,27 @@
           ? el('h1', { class: 'vender-titulo' }, ['Chega de mandar '].concat(palavraQueTroca(['cardápio', 'catálogo']), [' no WhatsApp.']))
           : el('h1', { class: 'vender-titulo' }, ['Pare de dar até ', el('span', { class: 'dor-destaque', text: '26,2%' }), ' de cada pedido para o iFood.']),
         el('p', { class: 'vender-oferta' }, [pr.diasGratis + ' dias grátis. Depois, ', el('span', { class: 'preco-destaque', text: reais(pr.mensal) }), ' fixo por mês e ', el('span', { class: 'preco-destaque', text: '0%' }), ' de comissão.']),
-        el('p', { class: 'vender-sub', text: porCardapio ? 'Para lanchonete, loja de roupa e qualquer comércio: o cliente escolhe, paga no Pix e o pedido apita no seu celular.' : 'Seu cliente pede por um link, o Pix cai confirmado e o pedido apita no seu celular.' }),
-        botoesChamada(true, true),
-        /* o "a gente monta para voce" virou o cartao ao lado (no celular, logo abaixo): o selo do WhatsApp saiu daqui */
-        selosTopo,
+        el('p', { class: 'vender-sub', text: juntarFim(porCardapio ? 'Para lanchonete, loja de roupa e qualquer comércio: o cliente escolhe, paga no Pix e o pedido apita no seu celular.' : 'Seu cliente pede por um link, o Pix cai confirmado e o pedido apita no seu celular.') }),
+        botoesChamada(true, false),
+        garantias,
       ]),
-      cartaoMontamos(),
+      produtoDoTopo(),
     ]);
     raiz.appendChild(capa);
+    /* o cartao "a gente monta" (3 campos) logo abaixo do topo: no celular e o mesmo cartao de sempre; no computador fica deitado,
+       com o mascote e o titulo de um lado e os tres campos do outro */
+    var faixaMonta = el('div', { class: 'montamos-faixa' }, [cartaoMontamos()]);
+    raiz.appendChild(faixaMonta);
     /* prova social de verdade: so aparece quando tem loja suficiente pra impressionar */
     if (D() && D().store.listarCidades) D().store.listarCidades().then(function (cidades) {
       var total = cidades.reduce(function (n, c) { return n + (c.lojas || 0); }, 0);
-      if (total >= 5) { seloLojas.textContent = total + ' lojas em ' + cidades.length + (cidades.length === 1 ? ' cidade' : ' cidades'); seloLojas.hidden = false; selosTopo.hidden = false; }
+      if (total >= 5) { UI.limpar(linhaLojas); linhaLojas.appendChild(el('span', { text: total + ' lojas em ' + cidades.length + (cidades.length === 1 ? ' cidade' : ' cidades') })); linhaLojas.hidden = false; }
     }).catch(function () { /* sem lista, sem selo */ });
 
     /* a capa pinta sozinha no primeiro quadro (e o que se ve ao abrir); o resto da pagina e o rodape aparecem no quadro
        seguinte. Montar e medir as secoes todas antes da primeira pintura travava o celular por 1,3 s (com a lentidao de 4x)
        antes do titulo aparecer */
-    var corpo = el('div', { class: 'conteudo vender', hidden: true });
+    var corpo = el('div', { class: 'conteudo vender vender-inicio', hidden: true });
     raiz.appendChild(corpo);
 
     /* ---------- para quem e: comida e comercio (08/10/2026, enxuto para bater o olho: sem o paragrafo de abertura, que repetia os
@@ -602,7 +660,7 @@
     ]));
 
     /* ---------- como funciona ---------- */
-    corpo.appendChild(el('section', { class: 'vender-bloco', 'data-secao': 'passos' }, [
+    corpo.appendChild(el('section', { class: 'vender-bloco', id: 'passos', 'data-secao': 'passos' }, [
       el('div', { class: 'kicker', text: 'Como funciona' }),
       el('h2', { text: 'Três passos, e o pedido cai' }),
       el('div', { class: 'passos-venda' }, [
@@ -705,10 +763,26 @@
     ]));
 
     /* ---------- duvidas ---------- */
-    corpo.appendChild(el('section', { class: 'vender-bloco', 'data-secao': 'duvidas' }, [
+    /* 27/11/2026: 18 perguntas em duas colunas eram uma parede; as 8 primeiras ficam a vista e um botao abre as outras (todas
+       continuam na pagina, para o Google e para quem procura) */
+    var faq = el('div', { class: 'faq' });
+    var verMais = el('button', { class: 'btn btn-fantasma faq-mais', type: 'button', onclick: function () {
+      [].forEach.call(faq.querySelectorAll('.duvida[hidden]'), function (d) { d.hidden = false; });
+      verMais.remove();
+      var nona = faq.children[8];
+      if (nona && nona.querySelector('summary')) nona.querySelector('summary').focus();
+    } });
+    corpo.appendChild(el('section', { class: 'vender-bloco', id: 'duvidas', 'data-secao': 'duvidas' }, [
       el('div', { class: 'kicker', text: 'Dúvidas' }),
       el('h2', { text: 'O que todo dono pergunta' }),
-      el('div', { class: 'faq' }, [
+      faq,
+      verMais,
+    ]));
+    (function (lista) {
+      lista.forEach(function (d, i) { if (i >= 8) d.hidden = true; faq.appendChild(d); });
+      var escondidas = lista.length - 8;
+      if (escondidas > 0) { verMais.appendChild(UI.iconeLinha('descer')); verMais.appendChild(el('span', { text: 'Ver mais ' + escondidas + ' dúvidas' })); } else verMais.remove();
+    })([
         duvida('Preciso cadastrar cartão para testar?', 'Não. Você usa ' + pr.diasGratis + ' dias com tudo liberado e só paga se decidir continuar.'),
         duvida('Eu não entendo de internet. Vou conseguir?', 'Vai. Se preferir, a gente monta a loja e tira as suas dúvidas pelo WhatsApp. Depois, mudar um preço ou pausar um item é um toque no celular.'),
         duvida('Como eu recebo o dinheiro do Pix e do cartão?', 'Direto na sua conta do Mercado Pago, que você conecta no painel. O Mercado Pago confirma o pagamento na hora e o pedido já entra pago, sem o dinheiro passar pelo Ligeiro. As taxas são dele: 0,99% no Pix e cerca de 5% no cartão, que você pode repassar ao cliente.'),
@@ -727,8 +801,7 @@
         duvida('Preciso de CNPJ para criar a loja?', 'Não, o Ligeiro não pede. O Mercado Pago, onde o dinheiro cai, tem as próprias regras para abrir conta.'),
         duvida('Preciso instalar alguma coisa?', 'Não. Você usa o painel no celular que já tem, e o cliente só abre o link, em qualquer celular. Tela na cozinha ou na separação e impressora são opcionais.'),
         duvida('E o Anota AI? Qual a diferença?', 'O Anota AI tem um robô no WhatsApp e cobra por faixa de pedidos. É do iFood desde 2022. No Ligeiro você paga ' + reais(pr.mensal) + ' fixo por mês, com até ' + pedidosDoPlano() + ' pedidos: o cliente pede sozinho pelo link e o Mercado Pago confirma o Pix e o cartão.'),
-      ]),
-    ]));
+    ]);
 
     /* o design exclusivo (servico extra) saiu daqui: oferecer R$ 399 a quem ainda nao decidiu os R$ 79 atrapalhava o
        cadastro. Ele mora na Loja do Ligeiro, dentro do painel, e aparece numa pergunta das duvidas */
@@ -753,6 +826,14 @@
       ? ['antes', 'passos', 'loja', 'funcoes', 'quem', 'teste', 'conta', 'preco', 'monta', 'duvidas', 'final']
       : ['antes', 'conta', 'passos', 'loja', 'funcoes', 'quem', 'teste', 'preco', 'monta', 'duvidas', 'final'];
     ORDEM.forEach(function (nome) { var secao = corpo.querySelector('[data-secao="' + nome + '"]'); if (secao) corpo.appendChild(secao); });
+    /* 27/11/2026: as secoes alternam o fundo (branco, verde claro, branco...), como os sites de produto: a pagina inteira num
+       verde claro so deixava as secoes emendadas. A faixa escura do teste e o fechamento ficam fora da conta */
+    var alternar = true;
+    [].forEach.call(corpo.children, function (s) {
+      if (!s.classList.contains('vender-bloco')) return;
+      s.classList.toggle('banda', alternar);
+      alternar = !alternar;
+    });
     var rodapeDaPagina = rodape();
     rodapeDaPagina.hidden = true;
     raiz.appendChild(rodapeDaPagina);
@@ -796,7 +877,8 @@
       zapBotao.classList.toggle('sobre-botao', zapCobreBotao());
     }
     function conferirBarra() {
-      var heroi = capa.getBoundingClientRect().bottom > 0;
+      /* o topo vai ate o fim do cartao "a gente monta": a barra e o botao do WhatsApp nao sobem por cima do formulario */
+      var heroi = faixaMonta.getBoundingClientRect().bottom > 0;
       if (zapBotao) zapBotao.classList.toggle('no-heroi', heroi);
       var mostrar = !heroi && !grandes.some(naTela);
       /* no maximo uma troca a cada 0,35 s (a rolagem com embalo cruzava a beirada varias vezes); a ultima confere de novo */
@@ -823,7 +905,7 @@
       }, 0);
     });
 
-    return function () { clearTimeout(mostrarResto); clearInterval(trocaTitulo); clearTimeout(conferirBarra.depois); window.removeEventListener('scroll', conferirBarra); window.removeEventListener('resize', conferirBarra); document.title = 'Ligeiro: pedido ligeiro, sem comissão'; };
+    return function () { pararAvisos(); clearTimeout(mostrarResto); clearInterval(trocaTitulo); clearTimeout(conferirBarra.depois); window.removeEventListener('scroll', conferirBarra); window.removeEventListener('resize', conferirBarra); document.title = 'Ligeiro: pedido ligeiro, sem comissão'; };
   }
 
   /* Mensal e anual lado a lado (1 loja por conta), com o que vem incluso uma vez so, embaixo: da para comparar sem tocar
@@ -1148,14 +1230,19 @@
   function fotoDoExemplo(arquivo, classe, lado) {
     return el('img', { class: classe, src: 'img/venda/' + arquivo + '.webp', alt: '', width: String(lado[0]), height: String(lado[1]), loading: 'lazy', decoding: 'async' });
   }
+  /* 27/11/2026: a loja de exemplo e a loja de VERDADE: a foto da "Lanchonete do Zé" aberta no celular (a loja da demonstracao, no
+     desenho padrao do Ligeiro, com as fotos de exemplo), tirada do proprio site por prints/foto_loja_exemplo.mjs. Antes era um
+     desenho em miniatura feito a mao, que nao tinha a frase da loja nem os tres passos e ficava diferente do que o cliente ve.
+     cortada: a pagina um pouco rolada (no passo 1, para a logo, o nome e o PEDIR AGORA caberem na cena) */
+  function fotoDaLojaExemplo(cortada) {
+    return el('span', { class: 'loja-foto' + (cortada ? ' cortada' : '') }, [
+      el('img', cortada
+        ? { src: 'img/venda/loja-exemplo.webp', alt: '', width: '780', height: '1600', loading: 'lazy', decoding: 'async' }
+        : { src: 'img/venda/loja-exemplo.webp', alt: '', width: '780', height: '1600', decoding: 'async', fetchpriority: 'high' }),
+    ]);
+  }
   function cenaPassoLoja() {
-    return celularAberto('passo-cel passo-cel-loja', [el('span', { class: 'mini-loja' }, [
-      fotoDoExemplo('exemplo-capa', 'mini-loja-capa', [464, 116]),
-      fotoDoExemplo('exemplo-logo', 'mini-loja-logo', [96, 96]),
-      el('b', { class: 'mini-loja-nome', text: 'Lanchonete do Zé' }),
-      el('span', { class: 'mini-loja-aberta' }, [el('span', { class: 'mini-loja-bolinha' }), el('span', { text: 'Aberto agora' })]),
-      el('span', { class: 'mini-loja-pedir' }, [el('b', { text: 'PEDIR AGORA' }), el('small', { text: 'entrega em ~30 min' })]),
-    ])]);
+    return celularAberto('passo-cel passo-cel-loja', [fotoDaLojaExemplo(true)]);
   }
   /* 2) o link espalhado: o perfil da loja com o link na bio e a placa do balcao com o QR igual ao que o painel baixa para imprimir
      (o QR, o nome da loja e "Aponte a camera para pedir"); o QR e de verdade e abre ligeiropedidos.com.br */

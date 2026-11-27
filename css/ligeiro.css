@@ -2016,7 +2016,7 @@ a.pagamento-linha:focus-visible { outline: 3px solid var(--lime-escuro); outline
 .passo-venda.cor-lima { --tinta-fundo: #ECF7D9; --tinta-borda: #D5EBB4; }
 .passo-venda.cor-azul { --tinta-fundo: #E5EEFF; --tinta-borda: #CCDCFB; }
 .passo-venda.cor-laranja { --tinta-fundo: #FFF0DC; --tinta-borda: #F6DBB8; }
-.passo-cena { flex: none; display: flex; align-items: center; justify-content: center; height: 200px; padding: 0 12px; overflow: hidden; background: var(--tinta-fundo); border-bottom: 1px solid var(--tinta-borda); font-family: -apple-system, system-ui, "Segoe UI", sans-serif; color: #111B21; }
+.passo-cena { flex: none; display: flex; align-items: center; justify-content: center; height: 232px; padding: 0 12px; overflow: hidden; background: var(--tinta-fundo); border-bottom: 1px solid var(--tinta-borda); font-family: -apple-system, system-ui, "Segoe UI", sans-serif; color: #111B21; }
 .passo-cena img { display: block; object-fit: cover; }
 .mini-perfil, .mini-placa-papel { background: #fff; box-shadow: 0 8px 24px rgba(14, 31, 20, 0.12); }
 /* 1 e 3) o celular desenhado das outras secoes (a mesma moldura, a mesma barra e a mesma ilha) em 0,78 do tamanho: sai de baixo,
@@ -2030,16 +2030,7 @@ a.pagamento-linha:focus-visible { outline: 3px solid var(--lime-escuro); outline
    "Aberto agora", 10 dele ao botao */
 .passo-cel-loja .loja-real-tela { background: #FAFDF6; }
 .passo-cel-loja .loja-real-status { color: #0E1F14; }
-.mini-loja { display: flex; flex-direction: column; align-items: center; }
 /* as fotos com dois nomes: a regra das fotos do celular (.loja-real-tela img, largura toda e altura solta, a da print da loja) ganhava */
-.mini-loja .mini-loja-capa { width: 100%; height: 40px; }
-.mini-loja .mini-loja-logo { flex: none; width: 46px; height: 46px; margin-top: -16px; box-sizing: border-box; border: 2px solid #fff; border-radius: 13px; background: #fff; box-shadow: 0 3px 10px rgba(14, 31, 20, 0.1); }
-.mini-loja-nome { margin-top: 12px; font-family: var(--display); font-size: 15px; font-weight: 700; line-height: 1.2; letter-spacing: -0.1px; color: #0E1F14; white-space: nowrap; }
-.mini-loja-aberta { margin-top: 10px; display: flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 999px; background: #EEF9DC; color: #1B6B4A; font-size: 9px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
-.mini-loja-bolinha { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #5E9A0C; }
-.mini-loja-pedir { align-self: stretch; margin: 10px 11px 0; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 9px 0; border-radius: 12px; background: #84CC16; box-shadow: 0 0 0 4px rgba(132, 204, 22, 0.14); color: #0E1F14; }
-.mini-loja-pedir b { font-family: var(--display); font-size: 12.5px; font-weight: 700; line-height: 1.2; letter-spacing: 0.05px; white-space: nowrap; }
-.mini-loja-pedir small { font-size: 8px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
 /* 2) o perfil da loja (a foto, a bio e o link na mesma borda da esquerda; o nome no meio da foto) e a placa do balcao num suporte
    de acrilico, com o QR, o nome e a frase do QR que o painel baixa. O QR e de verdade (25 modulos de 2,5 px) e o papel em volta
    dele e a margem branca que a camera pede: a mesma folga em cima, embaixo e dos lados */
@@ -2091,7 +2082,7 @@ a.pagamento-linha:focus-visible { outline: 3px solid var(--lime-escuro); outline
 .mini-aviso-pilha { position: absolute; left: 8px; right: 8px; bottom: 5px; height: 20px; border-radius: 0 0 15px 15px; background: rgba(246, 246, 246, 0.55); }
 .mini-aviso-pilha::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -5px; height: 10px; border-radius: 0 0 12px 12px; background: rgba(246, 246, 246, 0.35); }
 @supports (text-box: trim-both cap alphabetic) {
-  .mini-loja-nome, .mini-loja-aberta, .mini-loja-pedir b, .mini-loja-pedir small, .mini-bloqueio-data,
+  .mini-bloqueio-data,
   .mini-perfil-nome b, .mini-perfil-nome small, .mini-perfil-bio, .mini-perfil-link span, .mini-perfil-seguir, .mini-perfil-mensagem, .mini-placa-papel b, .mini-placa-papel small,
   .mini-bloqueio-hora, .mini-aviso-linha b, .mini-aviso-linha small, .mini-aviso-corpo { text-box: trim-both cap alphabetic; }
 }
@@ -2776,21 +2767,20 @@ a.zap-flutuante { text-decoration: none; } /* com o WhatsApp da empresa ele e um
 /* Computador: a pagina de vendas ganha colunas em vez de esticar a coluna do celular */
 
 @media (min-width: 900px) {
-  /* texto a esquerda; a direita o mascote e, embaixo dele, o cartao "a gente monta" (as linhas de 1fr centram a coluna da
-     direita na altura do texto) */
-  .vender-capa { padding: 56px var(--margem) 24px; display: grid; grid-template-columns: minmax(0, 640px) minmax(320px, 380px); grid-template-rows: 1fr auto auto 1fr;
-    grid-template-areas: "texto ." "texto mascote" "texto cartao" "texto ."; column-gap: 48px; row-gap: 0; justify-content: center; align-items: center; text-align: left; }
+  /* 27/11/2026: texto a esquerda e o produto a direita (o celular inteiro com a loja de exemplo), os dois no meio da altura.
+     O mascote do topo e do celular; no computador ele fica no cartao "Quer a sua loja pronta?", logo abaixo */
+  .vender-capa { padding: 48px var(--margem) 24px; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "texto produto"; column-gap: 64px; row-gap: 0; align-items: center; text-align: left; }
+  .vender-capa > .heroi-mascote-caixa { display: none; }
   .vender-capa > .heroi-texto { grid-area: texto; }
-  .vender-capa > .heroi-mascote-caixa { grid-area: mascote; justify-self: center; align-self: end; margin-bottom: -32px; z-index: 2; } /* preso ao pe da linha e o cartao ao topo da dele: o mascote entra sempre 32 no cartao (no meio, ele andava com a altura do texto) */
-  .vender-capa > .cartao-montamos { grid-area: cartao; align-self: start; margin-top: 0; max-width: none; padding: 38.9px 24px 24px; } /* em cima: 16 do fim do desenho do mascote parado (a flutuacao so sobe) ao titulo */
-  .heroi-mascote { width: 180px; height: 180px; flex: none; }
-  .heroi-texto { align-items: flex-start; text-align: left; max-width: 640px; gap: 24px; }
-  .heroi-texto .chamada { max-width: 420px; }
-  /* o bloco dos botoes ocupa a coluna inteira e o texto dos botoes fica no meio: o que vem entre e embaixo deles (a frase,
-     o link e os selos) segue o mesmo eixo, como no celular (07/10/2026; antes ficava encostado a esquerda) */
-  .heroi-texto .vender-selos { justify-content: center; width: 100%; max-width: 420px; }
-  .vender-titulo { font-size: 44px; max-width: 640px; }
-  .vender-sub { font-size: 19px; max-width: 560px; } .vender-oferta { font-size: 26px; max-width: 640px; }
+  .vender-capa > .heroi-produto { grid-area: produto; }
+  .heroi-texto { align-items: flex-start; text-align: left; max-width: 600px; gap: 20px; }
+  /* os dois botoes lado a lado, na mesma borda da esquerda do texto */
+  .heroi-texto .chamada-topo { max-width: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px; }
+  .heroi-texto .chamada-topo .btn-gigante { flex: none; min-width: 280px; }
+  .heroi-texto .chamada-topo .btn-video { flex: none; width: auto; }
+  .vender-titulo { font-size: 44px; max-width: 600px; }
+  .vender-sub { font-size: 19px; max-width: 540px; } .vender-oferta { font-size: 22px; max-width: 600px; }
+  .vender-bloco h2, .vender-final h2 { font-size: 32px; } /* 27/11/2026: no computador o titulo de secao era o mesmo 24 do celular */
   .vender { width: 100%; max-width: 1060px; margin: 0 auto; gap: 40px; } /* PC: 40 antes de cada secao (a regua do PC) */
   .vender-calc { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; align-items: start; }
   .passos-venda { flex-direction: row; align-items: stretch; }
@@ -4488,3 +4478,146 @@ a.zap-flutuante { text-decoration: none; } /* com o WhatsApp da empresa ele e um
 .estoque-etiqueta.zerado { background: var(--erro-suave); color: var(--erro); }
 .estoque-etiqueta.pouco { background: #FFF1D6; color: #8A4F05; }
 .estoque-mais { padding-left: 4px; font-size: 13.5px; font-weight: 600; color: #7A3B10; }
+
+/* ============================================================ pagina inicial, 27/11/2026: topo com o produto, faixas e rodape */
+/* o fundo do topo: o verde claro de sempre com dois clarões da marca (lima a direita, onde fica o celular, e verde a esquerda) e
+   uma malha de pontinhos que some para as bordas. Tudo nas cores do Ligeiro */
+.vender-capa { position: relative; isolation: isolate; background:
+  radial-gradient(52% 60% at 88% 22%, rgba(132, 204, 22, 0.24), rgba(132, 204, 22, 0) 72%),
+  radial-gradient(46% 52% at 4% 0%, rgba(27, 107, 74, 0.11), rgba(27, 107, 74, 0) 72%),
+  linear-gradient(180deg, var(--lime-suave), var(--bg)); }
+.vender-capa::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background-image: radial-gradient(rgba(15, 61, 46, 0.13) 1px, transparent 1.5px); background-size: 22px 22px; -webkit-mask-image: radial-gradient(75% 85% at 78% 30%, #000 0%, transparent 78%); mask-image: radial-gradient(75% 85% at 78% 30%, #000 0%, transparent 78%); }
+/* a frase de cima do topo no mesmo desenho dos kickers das secoes (no celular ela ficava do tamanho de um segundo titulo) */
+.vender-capa .kicker { font-size: 12.5px; line-height: 1.4; letter-spacing: 0.12em; text-transform: uppercase; color: var(--deep2); font-weight: 700; }
+/* o que tira o medo de comecar, embaixo dos botoes: uma lista curta com o check na bolinha lima (o mesmo da faixa do teste
+   gratis). O bloco fica no meio no celular, com as linhas na mesma borda */
+.heroi-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; width: fit-content; max-width: 100%; text-align: left; }
+.heroi-lista li { display: flex; align-items: flex-start; gap: 8px; font-size: 14.5px; font-weight: 600; line-height: 20px; color: var(--deep); }
+.heroi-lista li::before { content: ""; flex: none; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--lime) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.4 6.3 4.9 8.7 9.6 3.6' fill='none' stroke='%230E1F14' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px no-repeat; }
+/* o produto: o celular com a loja de exemplo e, embaixo, o caminho para uma loja de verdade */
+.heroi-produto { width: 100%; max-width: 440px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+/* no celular: a vitrine das outras secoes (a caixa verde clara com o celular saindo de baixo, cortado na borda) */
+.heroi-vitrine { position: relative; display: flex; justify-content: center; width: 100%; height: 360px; padding-top: 24px; box-sizing: border-box; overflow: hidden; border-radius: var(--raio); background: radial-gradient(circle at 50% 100%, rgba(132, 204, 22, 0.28), transparent 62%), var(--lime-suave); border: 1px solid #CFE3B4; font-family: -apple-system, system-ui, "Segoe UI", sans-serif; color: #111B21; text-align: left; }
+.heroi-vitrine img { display: block; object-fit: cover; }
+.heroi-vitrine .heroi-cel { width: 240px; }
+/* a foto da loja de exemplo na tela (largura toda; a altura vem da propria foto e a tela corta o que passa). No passo 1 a pagina
+   aparece um pouco rolada: 150 dos 390 px de largura da foto, em % da largura da tela (vale em qualquer tamanho de celular) */
+.loja-foto { display: block; overflow: hidden; }
+.loja-foto.cortada img { margin-top: -38.5%; }
+/* o aviso do pedido: o mesmo do passo 3 (o vidro fosco do iPhone), preso no alto da tela, logo abaixo da barra. Desce de dentro
+   da tela e sobe de volta; a tela corta o que passa dela, como no aparelho */
+/* na proporcao do iPhone de verdade (27/11/2026, o Mateus viu grande demais): nesta tela 1 ponto do iPhone vale 0,58 px, entao o
+   aviso (uns 64 pontos de altura, 8 de cada lado, letra de 15) fica com 37 de altura, 5 de cada lado e letra de 9,5: o titulo
+   e o texto numa linha cada, como no aparelho */
+.mini-aviso.heroi-banner { position: absolute; left: 5px; right: 5px; top: 34px; z-index: 3; gap: 7px; padding: 9px; border-radius: 14px; box-shadow: 0 4px 12px rgba(30, 16, 50, 0.18); transform: translateY(-160%); opacity: 0; transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease; }
+.heroi-banner .mini-aviso-icone { width: 22px; height: 22px; border-radius: 5.5px; }
+.heroi-banner .mini-aviso-texto { gap: 4.5px; }
+.heroi-banner .mini-aviso-linha b { font-size: 9.5px; }
+.heroi-banner .mini-aviso-linha small { font-size: 8.5px; }
+.heroi-banner .mini-aviso-corpo { font-size: 9.5px; white-space: nowrap; }
+.mini-aviso.heroi-banner.visivel { transform: none; opacity: 1; }
+/* o aviso anima em todo aparelho, tambem com "Reduzir movimento" ligado (pedido do Mateus, 27/11/2026; o iPhone vem assim para
+   muita gente): la ele desce so 10 px, de leve, em vez de atravessar a tela */
+@media (prefers-reduced-motion: reduce) {
+  .mini-aviso.heroi-banner { transform: translateY(-10px); transition: transform 0.45s ease-out, opacity 0.35s ease-out !important; }
+  .mini-aviso.heroi-banner.visivel { transform: none; }
+  .passo-cel-bloqueio .mini-avisos { animation: aviso-chega 7s ease-in-out infinite !important; }
+}
+/* no passo 3 (a tela de bloqueio) o aviso tambem chega: desce de leve, fica uns 5 s e some de leve, a cada 7 s */
+.passo-cel-bloqueio .mini-avisos { animation: aviso-chega 7s ease-in-out infinite; }
+@keyframes aviso-chega { 0% { opacity: 0; transform: translateY(-12px); } 7%, 86% { opacity: 1; transform: none; } 93%, 100% { opacity: 0; transform: translateY(-12px); } }
+@media (max-width: 359px) { .heroi-vitrine .heroi-cel { width: 224px; } }
+/* o cartao "a gente monta" numa faixa logo abaixo do topo: no celular e o mesmo cartao de sempre (o mascote dele some: o do
+   celular esta no topo da pagina) */
+.montamos-faixa { display: flex; justify-content: center; padding: 0 var(--margem); }
+.montamos-faixa .cartao-montamos { margin-top: 8px; }
+.montamos-mascote { display: none; }
+.montamos-topo-texto { display: contents; }
+/* ---------- o ritmo da pagina: cada secao com o mesmo respiro em cima e embaixo, e fundo alternado (branco de ponta a ponta numa,
+   o verde claro da pagina na outra). A sombra pinta para os lados e o recorte segura em cima e embaixo */
+.vender-inicio { gap: 0; padding-top: 24px; padding-bottom: 0; }
+.vender-inicio > .vender-bloco { padding: 32px 0; }
+.vender-inicio > .vender-bloco.banda { position: relative; background: var(--card); box-shadow: 0 0 0 100vmax var(--card), 0 -1px 0 100vmax var(--line), 0 1px 0 100vmax var(--line); clip-path: inset(-1px -100vmax); }
+.vender-inicio > .teste-banner { margin: 32px 0; }
+.vender-inicio > .vender-final { padding: 40px 0 16px; }
+/* o botao que abre o resto das duvidas */
+.faq-mais { align-self: center; min-height: 48px; margin-top: 4px; }
+.faq-mais .ico-traco svg { width: 18px; height: 18px; }
+/* o menu do topo (so no computador) */
+.barra-menu { display: none; }
+/* a barra de cima da pagina inicial em vidro fosco: a pagina passa por tras dela, de leve (onde o navegador nao tem o efeito, fica a cor de sempre) */
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .barra-topo.com-menu { background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: saturate(1.5) blur(14px); backdrop-filter: saturate(1.5) blur(14px); }
+}
+/* o rodape em colunas */
+.rodape-vendas .rodape-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; width: 100%; max-width: 1028px; margin: 0 auto; text-align: left; }
+.rodape-marca { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.rodape-marca .marca { font-size: 26px; letter-spacing: -1px; text-decoration: none; }
+.rodape-marca p { margin: 0; max-width: 320px; color: var(--body); font-size: 15px; line-height: 1.45; text-wrap: pretty; }
+.rodape-col { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.rodape-col-contato { grid-column: 1 / -1; }
+.rodape-col > b { margin-bottom: 6px; font-family: var(--display); font-size: 15px; color: var(--ink); }
+.rodape-col a { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; color: var(--body); font-weight: 600; text-decoration: none; }
+.rodape-col a .ico-traco { display: inline-flex; color: var(--lime-escuro); }
+.rodape-col a .ico-traco svg { width: 17px; height: 17px; }
+@media (hover: hover) { .rodape-col a:hover { color: var(--deep); text-decoration: underline; } }
+.rodape-vendas .ligeiro { padding-top: 16px; border-top: 1px solid var(--line); width: 100%; max-width: 1028px; margin: 0 auto; }
+@media (min-width: 760px) {
+  /* a marca fica com o que sobra e cada coluna de links tem a largura do proprio texto: o WhatsApp e o Instagram por extenso nao
+     quebram nem passam da tela (com 4 colunas iguais, no tablet, eles vazavam 37 px) */
+  .rodape-vendas .rodape-grade { grid-template-columns: minmax(180px, 1fr) auto auto auto; column-gap: 32px; }
+  .rodape-marca, .rodape-col-contato { grid-column: auto; }
+}
+@media (min-width: 900px) {
+  .rodape-vendas .rodape-grade { column-gap: 56px; }
+  .barra-topo.com-menu { justify-content: flex-start; }
+  .barra-topo.com-menu .barra-acoes { margin-left: auto; }
+  .barra-menu { display: flex; align-items: center; gap: 2px; margin-left: 28px; }
+  .barra-menu a { padding: 8px 12px; border-radius: 999px; color: var(--body); font-weight: 700; font-size: 15px; text-decoration: none; }
+  .barra-menu a:hover, .barra-menu a:focus-visible { background: var(--lime-suave); color: var(--deep); }
+  /* o celular inteiro, solto sobre o fundo (sem a caixa), com um clarao lima atras; a tela tem a altura do aparelho e corta a
+     lista no pe, com a barrinha do iPhone */
+  .heroi-produto { width: auto; max-width: none; gap: 12px; padding: 0 32px; }
+  /* o cartao "a gente monta" na mesma coluna das secoes (1028 de largura no computador largo) */
+  .heroi-vitrine { width: auto; height: auto; padding: 0; overflow: visible; border: 0; border-radius: 0; background: none; }
+  .heroi-vitrine::before { content: ""; position: absolute; z-index: 0; left: -28%; right: -28%; top: 6%; bottom: -4%; border-radius: 50%; background: radial-gradient(closest-side, rgba(132, 204, 22, 0.34), rgba(132, 204, 22, 0) 100%); pointer-events: none; }
+  .heroi-vitrine .heroi-cel { z-index: 1; width: 240px; padding: 7px; border-radius: 38px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 0 0 3px #0E1F14, inset 0 0 0 4px rgba(255, 255, 255, 0.05), 0 28px 56px rgba(14, 31, 20, 0.28); }
+  /* a tela na proporcao do iPhone (240 por 500 de aparelho); a pagina segue para baixo e a tela corta, como no aparelho */
+  .heroi-vitrine .heroi-cel .loja-real-tela { height: 486px; border-radius: 31px; }
+  /* o pe da tela: um degrade curto na cor da pagina, para a barrinha do iPhone nao ficar em cima de um texto cortado */
+  .heroi-vitrine .heroi-cel .loja-real-tela::before { content: ""; position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: 40px; background: linear-gradient(180deg, rgba(250, 253, 246, 0), #FAFDF6 70%); pointer-events: none; }
+  /* a barrinha do iPhone, por cima da pagina */
+  .heroi-vitrine .heroi-cel .loja-real-tela::after { content: ""; position: absolute; z-index: 4; left: 50%; bottom: 7px; width: 80px; height: 4px; margin-left: -40px; border-radius: 999px; background: rgba(14, 31, 20, 0.55); }
+  /* o cartao "a gente monta" deitado: o mascote e o titulo em cima e os tres campos numa linha; de 1100 para cima, lado a lado */
+  .montamos-faixa .cartao-montamos { width: 100%; max-width: 1028px; margin-top: 16px; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "topo topo" "campos campos" "botao seguro"; column-gap: 20px; row-gap: 16px; align-items: center; padding: 24px 32px; }
+  .montamos-faixa .montamos-topo { grid-area: topo; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 16px; margin: 0; text-align: left; }
+  .montamos-mascote { display: block; width: 88px; height: 88px; object-fit: contain; }
+  .montamos-topo-texto { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+  .montamos-faixa .cartao-montamos .grade-form { grid-area: campos; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .montamos-faixa .cartao-montamos .grade-form > .campo { grid-column: auto; } /* o terceiro campo fica na linha (a regra do impar sozinho e das grades de 2) */
+  .montamos-faixa .cartao-montamos .campo label { white-space: nowrap; }
+  .montamos-faixa .cartao-montamos > .btn { grid-area: botao; width: auto; min-width: 280px; }
+  .montamos-faixa .cartao-montamos > .contato-seguro { grid-area: seguro; margin: 0; text-align: left; }
+  .montamos-faixa .cartao-montamos.enviado { display: flex; flex-direction: column; align-items: center; }
+  .vender-inicio { padding-top: 32px; }
+  .vender-inicio > .vender-bloco { padding: 48px 0; }
+  .vender-inicio > .teste-banner { margin: 48px 0; }
+  .vender-inicio > .vender-final { padding: 56px 0 24px; }
+}
+@media (min-width: 1100px) { .vender-titulo { font-size: 50px; } .montamos-mascote { width: 96px; height: 96px; } }
+@supports (grid-template-rows: subgrid) { @media (min-width: 1100px) {
+  /* quatro colunas (nome, WhatsApp, loja e o botao) e quatro linhas (o titulo; os rotulos; os campos; as notas). Cada campo ocupa
+     as tres linhas de baixo pela grade do cartao (subgrid): os tres campos e o botao ficam na mesma linha, e a nota do
+     WhatsApp e a do botao tambem */
+  .montamos-faixa .cartao-montamos { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; grid-template-areas: none; grid-template-rows: auto auto auto auto; column-gap: 16px; row-gap: 0; align-items: start; padding: 28px 32px; }
+  .montamos-faixa .montamos-topo { grid-area: auto; grid-column: 1 / -1; grid-row: 1; margin-bottom: 20px; }
+  .montamos-faixa .cartao-montamos .grade-form { display: contents; }
+  .montamos-faixa .cartao-montamos .grade-form > .campo { grid-row: 2 / span 3; display: grid; grid-template-rows: subgrid; row-gap: 0; }
+  .montamos-faixa .cartao-montamos > .btn { grid-area: auto; grid-column: 4; grid-row: 3; min-width: 250px; min-height: 0; height: 100%; }
+  .montamos-faixa .cartao-montamos > .contato-seguro { grid-area: auto; grid-column: 4; grid-row: 4; margin: 8px 0 0; text-align: center; font-size: 13px; line-height: 1.45; }
+} }
+/* tela alta e larga: o celular do topo um pouco maior */
+@media (min-width: 1100px) and (min-height: 800px) { .heroi-vitrine .heroi-cel { zoom: 1.1; } }
+/* computador largo: o conteudo do topo na mesma coluna das secoes e da barra de cima (1028), nem mais para fora nem mais para dentro */
+@media (min-width: 1181px) { .vender-capa { padding-left: calc((var(--vw, 100vw) - 1028px) / 2); padding-right: calc((var(--vw, 100vw) - 1028px) / 2); } }
