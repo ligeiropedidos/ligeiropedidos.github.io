@@ -261,8 +261,8 @@ a.selo-google:hover { background: var(--lime-suave); }
 .hub-selos { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; font-size: 13px; font-weight: 700; color: var(--lime2); margin-top: 4px; }
 
 .hub-conteudo { gap: 16px; padding-top: 14px; position: relative; z-index: 2; }
-.hub-conteudo > .busca { margin-top: -43px; }
-.hub-conteudo .busca { min-height: 58px; font-size: 17px; border-color: transparent; box-shadow: 0 14px 34px rgba(14, 31, 20, 0.18); background-color: #fff; }
+.hub-conteudo > .busca { margin-top: -42px; }
+.hub-conteudo .busca { min-height: 56px; font-size: 17px; border-color: transparent; box-shadow: 0 14px 34px rgba(14, 31, 20, 0.18); background-color: #fff; }
 .hub-conteudo .busca:focus { outline: 3px solid var(--lime); }
 .hub-secao { display: flex; align-items: center; gap: 12px; font-size: 12.5px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; color: var(--deep2); margin-top: 6px; }
 .hub-lista { gap: 12px; }
@@ -883,7 +883,7 @@ a.selo-google:hover { background: var(--lime-suave); }
 .topo-app .topo-ico { display: inline-flex; line-height: 1; }
 .topo-app .topo-ico svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 1199px) {
-  .topo-app .btn-pequeno { flex-direction: column; gap: 6px; min-height: 60px; padding: 9.65px 4px 6.35px; border-radius: 14px; font-size: 14px; line-height: 1.1; } /* 2px a mais em cima: centro pela linha do texto, nao pela perna do p */
+  .topo-app .btn-pequeno { flex-direction: column; gap: 6px; min-height: 60px; padding: 9.625px 4px 6.375px; border-radius: 14px; font-size: 14px; line-height: 16px; } /* 2px a mais em cima: centro pela linha do texto, nao pela perna do p */
   .topo-app .topo-ico svg { width: 24px; height: 24px; }
 }
 @media (max-width: 360px) { .topo-app .btn-pequeno { font-size: 12.5px; } }
@@ -981,15 +981,15 @@ a.selo-google:hover { background: var(--lime-suave); }
 /* cartao estreito (celular): como o cliente recebe desce para baixo do valor, na mesma linha da esquerda dele */
 @container (max-width: 400px) { .pedido-card .total-texto { flex-direction: column; align-items: flex-start; } .pedido-card .total .forma { max-width: none; text-align: left; } }
 .pedido-card .acoes { display: flex; gap: 8px; flex-wrap: wrap; }
-.pedido-card .acoes .btn { flex: 1; min-height: 54px; font-size: 17px; }
-.pedido-card .acoes .btn-pequeno { flex: none; min-height: 54px; }
+.pedido-card .acoes .btn { flex: 1; min-height: 56px; font-size: 17px; } /* 56, a altura dos outros botoes de acao do site (era 54) */
+.pedido-card .acoes .btn-pequeno { flex: none; min-height: 56px; }
 /* entregador: colunas exatamente iguais (em flex a borda do "Mapa" deixava ele 2px mais largo) */
 .pedido-card .acoes-entrega { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .pedido-card .acoes-entrega .btn { min-width: 0; padding-left: 14px; padding-right: 14px; gap: 8px; }
 /* celular: o proximo passo ("Comecar a fazer") ganha a linha inteira; embaixo 💬 e 🖨️ em quadrados iguais e Cancelar no resto */
 @media (max-width: 640px) {
   .pedido-card .acoes-pedido .btn-principal { flex: 1 1 100%; }
-  .pedido-card .acoes-pedido .btn-pequeno { width: 54px; height: 54px; padding: 0; }
+  .pedido-card .acoes-pedido .btn-pequeno { width: 56px; height: 56px; padding: 0; }
   .pedido-card .acoes-pedido .btn-erro { flex: 1 1 0; width: auto; min-width: 0; padding: 0 12px; }
   /* entregador: Mapa e Cliente lado a lado; "Entregue" (o passo principal) com a linha inteira embaixo */
   .pedido-card .acoes-entrega { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1507,7 +1507,7 @@ a.selo-google:hover { background: var(--lime-suave); }
 .ps-status > span { font-size: 13px; font-weight: 700; padding: 5px 11px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); }
 .ps-status .aberta { background: rgba(132, 204, 22, 0.28); color: #E6FFB8; }
 .ps-status .fechada { background: rgba(255, 138, 61, 0.26); color: #FFE1CC; }
-.ps-abrir { flex: none; min-height: 56px; padding: 12px 26px; font-size: 18px; }
+.ps-abrir { flex: none; min-height: 56px; padding: 12px 26px; }
 @media (max-width: 600px) { .ps-trilho { padding: 20px 20px 20px; gap: 16px; } .ps-tile { width: 96px; height: 96px; border-radius: 18px; font-size: 42px; } .ps-detalhe { padding: 0 20px 20px; } .ps-nome { font-size: 23px; } .ps-abrir { width: 100%; } }
 /* celular: tres lojas cabem inteiras, com a mesma margem de 16 dos dois lados */
 @media (max-width: 420px) { .ps-trilho { padding: 16px; gap: 12px; } .ps-tile { width: 88px; height: 88px; border-radius: 16px; font-size: 38px; } .ps-detalhe { padding: 0 16px 16px; } }
@@ -1561,6 +1561,7 @@ a.selo-google:hover { background: var(--lime-suave); }
 /* seletor de cidade no titulo do hub */
 .hub-cidade-seletor { font: inherit; color: inherit; background: rgba(255, 255, 255, 0.14); border: 1.5px solid rgba(255, 255, 255, 0.4); border-radius: 14px; padding: 5px 14px 7px; line-height: 1.1; cursor: pointer; display: inline-flex; align-items: baseline; gap: 8px; text-shadow: inherit; }
 .hub-cidade-seletor .seta { display: inline-flex; }
+@media (min-width: 760px) { .hub-cidade-seletor { line-height: 40px; } } /* titulo de 36: com 1,1 a linha dava 39,6 e o seletor ficava com altura quebrada (53,6); agora 54 */
 .hub-cidade-seletor:hover { background: rgba(255, 255, 255, 0.22); }
 .exclusivo-convite { margin: 0; }
 /* tela de carregamento da loja oficial */
@@ -2225,7 +2226,7 @@ a.pagamento-linha:focus-visible { outline: 3px solid var(--lime-escuro); outline
 .vender-final { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 10px 0 6px; }
 .rodape .ligeiro a { color: inherit; text-decoration: none; font-weight: 600; }
 .chamada { width: 100%; max-width: 440px; }
-.barra-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px var(--margem); background: var(--bg); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 30; }
+.barra-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px var(--margem); min-height: 69px; background: var(--bg); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 30; } /* 69: a mesma altura da barra das outras telas (.topo), tambem no celular, onde os botoes de 40 deixavam 65 */
 .barra-topo .marca { font-size: 30px; text-decoration: none; }
 .barra-acoes { display: flex; gap: 8px; }
 /* conta logada: bolinha com a inicial + "Minha conta", discreto como nos apps (o verde forte fica para Assinar) */
@@ -2293,7 +2294,7 @@ a.pagamento-linha:focus-visible { outline: 3px solid var(--lime-escuro); outline
 .teste-botoes .btn { width: 100%; }
 .btn-contorno { background: transparent; color: #fff; border: 1.5px solid rgba(255, 255, 255, 0.42); }
 @media (hover: hover) { .btn-contorno:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.7); } }
-@media (max-width: 420px) { .teste-banner { padding-left: 16px; padding-right: 16px; } .teste-banner h2 { font-size: 25px; } .teste-botoes .btn { padding-left: 14px; padding-right: 14px; } } /* "Criar minha loja grátis" numa linha so */
+@media (max-width: 420px) { .teste-banner { padding-left: 16px; padding-right: 16px; } .teste-banner h2 { font-size: 24px; } .teste-botoes .btn { padding-left: 14px; padding-right: 14px; } } /* "Criar minha loja grátis" numa linha so */
 /* celular estreito: "Quero que montem para mim" numa linha so, medido com a letra do iPhone (mais larga que a do PC) */
 @media (max-width: 380px) { .teste-botoes .btn { font-size: 17px; } }
 @media (max-width: 360px) { .teste-botoes .btn-contorno { font-size: 16px; padding-left: 10px; padding-right: 10px; } } /* "Quero que montem para mim" numa linha so com a letra do iPhone */
@@ -2826,7 +2827,7 @@ a.zap-flutuante { text-decoration: none; } /* com o WhatsApp da empresa ele e um
 .ficha-cozinha .sem { color: var(--laranja-texto); font-weight: 700; }
 .ficha-cozinha .obs-item { color: var(--muted); font-size: 15.5px; }
 .ficha-cozinha .obs { background: var(--lemon); color: #4A3A00; padding: 8px 10px; border-radius: 10px; font-weight: 600; }
-.ficha-cozinha .btn { min-height: 56px; font-size: 18px; }
+.ficha-cozinha .btn { min-height: 56px; }
 @media (max-width: 360px) { .ficha-cozinha .btn { font-size: 17px; padding-left: 12px; padding-right: 12px; } } /* 320 com a letra do iPhone: o texto do botao numa linha so */
 .pedido-card.cinza { background: #F6F8F4; border-style: dashed; border-color: var(--line-forte); box-shadow: none; } /* ainda sendo separado: fundo e borda de espera, a letra inteira (com opacidade 0,75 o texto ficava 2,9 a 3,5:1) */
 .pedido-card .endereco.grande { font-size: 18px; font-weight: 600; color: var(--ink); }
@@ -3085,7 +3086,7 @@ a.zap-flutuante { text-decoration: none; } /* com o WhatsApp da empresa ele e um
 .adm-cabeca-texto { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .adm-cabeca-texto h2 { font-size: 22px; }
 .adm-cabeca-texto p { font-size: 15px; line-height: 1.4; color: var(--muted); }
-.adm-cabeca > .btn { flex: none; min-height: 48px; padding: 0 20px; font-size: 16px; white-space: nowrap; }
+.adm-cabeca > .btn { flex: none; min-height: 48px; padding: 0 20px; font-size: 16px; border-radius: 12px; white-space: nowrap; }
 @media (max-width: 640px) { .adm-cabeca > .btn { flex: 1 1 100%; } }
 @media (max-width: 360px) { .adm-cabeca > .btn { padding: 0 12px; } } /* "+ Cadastrar estabelecimento" inteiro */
 
@@ -4544,7 +4545,7 @@ a.zap-flutuante { text-decoration: none; } /* com o WhatsApp da empresa ele e um
 .vender-inicio > .teste-banner { margin: 32px 0; }
 .vender-inicio > .vender-final { padding: 40px 0 16px; }
 /* o botao que abre o resto das duvidas */
-.faq-mais { align-self: center; min-height: 48px; margin-top: 4px; }
+.faq-mais { align-self: center; min-height: 48px; margin-top: 4px; font-size: 16px; border-radius: 12px; } /* o botao compacto do site: 48, canto 12 e letra 16 (com a letra de 19 a altura dava 48,8) */
 .faq-mais .ico-traco svg { width: 18px; height: 18px; }
 /* o menu do topo (so no computador) */
 .barra-menu { display: none; }
