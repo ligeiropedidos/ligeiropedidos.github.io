@@ -1076,7 +1076,10 @@
   function entrar(raiz) {
     var store = D().store;
     document.title = 'Entrar · Ligeiro';
-    raiz.appendChild(barraTopo());
+    /* 29/11/2026: dentro da propria tela de Entrar, o botao "Entrar" da barra some (levava para a mesma tela) */
+    var barra = barraTopo();
+    barra.classList.add('sem-entrar');
+    raiz.appendChild(barra);
     var corpo = el('div', { class: 'conteudo vender assinar entrar' });
     raiz.appendChild(corpo);
     var erro = el('div', { class: 'msg-erro', hidden: true });
@@ -1100,25 +1103,31 @@
       store.pronto().then(soltarPreparo, soltarPreparo);
     }
 
-    corpo.appendChild(el('div', { class: 'vender-bloco' }, [
-      el('div', { class: 'kicker', text: 'Conta do dono' }),
-      el('h2', { text: 'Entrar no Ligeiro' }),
-      el('p', { class: 'muted', text: 'A conta da sua loja: painel, cozinha, entregador e assinatura, tudo num lugar só.' }),
-    ]));
-    /* So Google: sem senha para decorar nem para esquecer. Dentro do Instagram, o aviso de abrir no navegador vem antes */
-    corpo.appendChild(el('div', { class: 'cartao login-caixa' }, [
+    /* 29/11/2026: um cartao so, no meio da tela: ratinho, titulo, frase e o botao do Google (antes o titulo ficava solto
+       na esquerda, em cima de um cartao centralizado). So Google: sem senha para decorar nem para esquecer. Dentro do
+       Instagram, o aviso de abrir no navegador vem antes do botao; o erro aparece logo embaixo dele */
+    corpo.appendChild(el('div', { class: 'cartao login-caixa entrar-cartao' }, [
+      el('div', { class: 'entrar-cabeca' }, [
+        el('img', { class: 'entrar-mascote', src: 'img/mascote-192.webp', alt: '', width: '72', height: '72' }),
+        el('div', { class: 'kicker', text: 'Conta do dono' }),
+        el('h2', { text: 'Entrar no Ligeiro' }),
+        el('p', { class: 'muted', text: 'A conta da sua loja: painel, cozinha, entregador e assinatura, tudo num lugar só.' }),
+      ]),
       UI.avisoNavegadorDeApp('entrar'),
       btnGoogle,
-      UI.loginSeguro(false),
       erro,
-      el('p', { class: 'muted pequeno centro', text: D().modoDemo ? 'Na demonstração a conta é de mentira e fica só neste aparelho.' : 'É a mesma conta Google do seu celular. Primeira vez? A conta do Ligeiro nasce sozinha, e em seguida você cria a loja.' }),
+      UI.loginSeguro(false),
+      el('p', { class: 'muted pequeno centro entrar-primeira', text: D().modoDemo ? 'Na demonstração a conta é de mentira e fica só neste aparelho.' : 'Primeira vez? A conta é criada na hora.' }),
     ]));
-    corpo.appendChild(el('details', { class: 'avancado' }, [
+    corpo.appendChild(el('details', { class: 'avancado entrar-equipe' }, [
       el('summary', { text: 'Sou da cozinha ou entregador' }),
       el('p', { class: 'muted pequeno', text: 'A equipe não precisa de conta: entra pelo link da cozinha ou do entregador com a senha da equipe. Peça o link e a senha para o dono da loja.' }),
     ]));
-    corpo.appendChild(el('p', { class: 'muted pequeno centro' }, ['Sou do Ligeiro: ', el('a', { href: '#/admin', text: 'admin' }), '.']));
-    raiz.appendChild(rodape());
+    /* a porta da Central saiu do meio da tela do lojista: fica no fim do rodape, so nesta tela */
+    var pe = rodape();
+    var fimDoPe = pe.querySelector('.ligeiro');
+    if (fimDoPe) fimDoPe.appendChild(el('div', { class: 'acesso-interno' }, [el('a', { href: '#/admin', text: 'Acesso interno' })]));
+    raiz.appendChild(pe);
     botaoFlutuante(raiz);
     /* ja logado? vai direto pra conta */
     store.usuarioAtual().then(function (u) { if (u && raiz.isConnected) window.LigeiroApp.ir(destino()); });

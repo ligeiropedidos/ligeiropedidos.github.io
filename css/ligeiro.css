@@ -2376,7 +2376,24 @@ a.pagamento-linha:focus-visible { outline: 3px solid var(--lime-escuro); outline
 /* o aviso e so o texto embaixo do botao do Google, igual no celular e no PC (antes era uma caixa verde no celular e so texto no PC, e a caixa deixava vazio nos
    cantos). Um bloco do tamanho do texto, no eixo do botao, com o cadeado e os checks na mesma borda esquerda */
 /* a tela de Entrar no PC e uma coluna estreita no meio, como a do cadastro (antes o cartao ia de ponta a ponta, com o botao do Google de 1000 px) */
-.vender.entrar { max-width: 520px; }
+.vender.entrar { max-width: 472px; padding-top: 24px; gap: 16px; } /* 29/11/2026: cartao de 440 no meio (era uma coluna de 520 com o titulo solto na esquerda) */
+.barra-topo.sem-entrar .btn-entrar { display: none; } /* na propria tela de Entrar o botao "Entrar" da barra nao aparece */
+.login-caixa.entrar-cartao { gap: 16px; padding: 24px 20px; }
+.entrar-cabeca { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.entrar-cabeca > * { margin: 0; }
+.entrar-mascote { width: 72px; height: 72px; object-fit: contain; }
+.entrar-cabeca .kicker { font-size: 12.5px; line-height: 1.4; letter-spacing: 0.12em; text-transform: uppercase; color: var(--deep2); font-weight: 700; }
+.entrar-cabeca h2 { font-size: 24px; line-height: 1.15; }
+.entrar-cabeca p, .entrar-primeira, .entrar-equipe > p { text-wrap: balance; }
+.entrar-primeira { margin: 0; }
+/* "Sou da cozinha ou entregador": uma linha simples embaixo do cartao (a caixa tracejada tinha cara de rascunho) */
+.entrar .entrar-equipe { border: 0; padding: 0; text-align: center; }
+.entrar .entrar-equipe summary { justify-content: center; align-items: center; min-height: 48px; padding: 0; font-size: 16px; }
+.entrar .entrar-equipe summary::before { align-self: center; margin-top: 0; }
+.entrar .entrar-equipe > p { margin: 0 auto 12px; max-width: 400px; padding: 0 16px; }
+.rodape .ligeiro .acesso-interno { margin-top: 8px; } /* a porta da Central: uma linha discreta no fim do rodape da tela de Entrar */
+@media (max-width: 360px) { .login-caixa.entrar-cartao { padding: 20px 16px; } .entrar .entrar-equipe summary { font-size: 15px; } } /* numa linha so no celular de 320, com a letra do iPhone */
+@media (min-width: 760px) { .vender.entrar { padding-top: 48px; } .login-caixa.entrar-cartao { padding: 32px; } .entrar-cabeca h2 { font-size: 32px; } }
 /* lado a lado: cada parte do cartao na mesma altura dos vizinhos (a frase maior manda na fileira) */
 @supports (grid-template-rows: subgrid) {
   .planos > .plano-card { display: grid; grid-template-rows: subgrid; grid-row: span var(--partes); row-gap: 8px; align-content: start; }
@@ -2550,7 +2567,8 @@ a.pagamento-linha:focus-visible { outline: 3px solid var(--lime-escuro); outline
   .barra-topo .rot-curto { display: inline; }
   .btn-google { font-size: 16px; padding-left: 14px; padding-right: 14px; } /* "Entrar com o Google" numa linha so, com o G do lado */
 }
-.btn-google::before { content: ""; width: 20px; height: 20px; border-radius: 50%; background: conic-gradient(#EA4335 0 25%, #FBBC05 0 50%, #34A853 0 75%, #4285F4 0); mask: radial-gradient(circle, transparent 42%, #000 44%); -webkit-mask: radial-gradient(circle, transparent 42%, #000 44%); }
+/* 29/11/2026: o "G" de verdade do Google (antes era uma rodinha colorida desenhada a mao, que nao parecia o botao do Google) */
+.btn-google::before { content: ""; flex: none; width: 20px; height: 20px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23EA4335' d='M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z'/%3E%3Cpath fill='%234285F4' d='M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z'/%3E%3Cpath fill='%23FBBC05' d='M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z'/%3E%3Cpath fill='%2334A853' d='M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z'/%3E%3C/svg%3E") center / contain no-repeat; }
 .btn-google.ocupado::before { display: none; } /* esperando o Google: so o girador, sem o G do lado */
 .login-caixa { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
 @media (max-width: 360px) { .login-caixa { padding: 16px; } } /* sobra espaco pro "Entrar com o Google" */
