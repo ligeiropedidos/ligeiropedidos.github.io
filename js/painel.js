@@ -1443,7 +1443,7 @@
         if (estado.conferindo && estado.conferindo[p.id]) UI.ocupar(conferir, 'Conferindo…');
       } else if (proximo && R.rotuloProximoPasso(p) && !(p.status === R.STATUS.AGUARDANDO && estado.equipe)) {
         /* Pix pela chave da loja: so o dono marca como pago (quem entra com a senha da equipe nao ve o dinheiro cair) */
-        acoes.appendChild(el('button', { class: 'btn btn-principal', onclick: function (ev) { if (travarToque()) avancar(p, ev.currentTarget); } }, [UI.iconeLinha('check'), R.rotuloProximoPasso(p)]));
+        acoes.appendChild(el('button', { class: 'btn btn-principal', onclick: function (ev) { if (travarToque()) avancar(p, ev.currentTarget); } }, [UI.iconeLinha('check'), p.status === R.STATUS.AGUARDANDO ? 'Marcar como pago' : R.rotuloProximoPasso(p)]));
       }
       /* cancelado com o dinheiro ainda com a loja (pagou depois de cancelar, ou a devolucao falhou): devolve daqui,
          no lugar do botao principal (o mesmo desenho dos outros cartoes). So o dono devolve: a equipe nao ve o botao */
@@ -4099,7 +4099,7 @@
       pagamento.appendChild(f.aceitaPixCombinado);
       /* 19/11/2026: a chave Pix (opcional): com ela a cliente ve o QR com o valor certo na tela e paga na hora */
       f.chavePix = campoTexto('Sua chave Pix (opcional)', l.chavePix || '', { max: 77, placeholder: 'CPF, CNPJ, celular, e-mail ou aleatória',
-        ajuda: 'Com a chave, a cliente vê o QR do Pix com o valor certo e paga na hora. O dinheiro cai direto na sua conta. Você confere no banco e marca como pago.' });
+        ajuda: 'Com a chave, o cliente vê o QR do Pix com o valor certo e paga na hora. O dinheiro cai direto na sua conta. Você confere no banco e marca como pago.' });
       /* a chave como a loja reconhece: o celular com DDD, o CPF e o CNPJ com pontos (nunca o +55 cru) */
       function chaveLegivel(chave, tipo) {
         if (tipo === 'telefone') return 'o seu celular ' + R.formatarTelefone(chave.replace(/^\+55/, ''));
@@ -4120,7 +4120,7 @@
         conferePix.className = 'taxa-exemplo chave-pix-confere' + (torta ? ' erro' : '');
         f.chavePix.input.classList.toggle('erro', torta);
         conferePix.appendChild(UI.iconeLinha(torta ? 'alerta' : 'check'));
-        conferePix.appendChild(el('span', { text: torta ? 'Essa chave não parece um CPF, CNPJ, celular, e-mail ou chave aleatória. Confira.' : 'A cliente vai pagar para ' + chaveLegivel(chave, tipo) + '.' }));
+        conferePix.appendChild(el('span', { text: torta ? 'Essa chave não parece um CPF, CNPJ, celular, e-mail ou chave aleatória. Confira.' : 'O cliente vai pagar para ' + chaveLegivel(chave, tipo) + '.' }));
       }
       f.chavePix.input.addEventListener('input', pintarChavePix);
       pintarChavePix();
