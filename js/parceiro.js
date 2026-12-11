@@ -317,13 +317,14 @@
        os avisos de pedido chegando, um de cada vez, no formato e com os textos que o mensageiro manda. Nada fica em cima do
        celular alem do aviso, que desce de dentro da tela como no iPhone. Embaixo, o caminho para a loja de verdade */
     var AVISOS_DO_TOPO = [
-      ['Pix pago! Senha 42', 'R$ 46,00 · Entrega · Toque para abrir'],
-      ['Pix pago! Senha 43', 'R$ 62,00 · Retirada · Toque para abrir'],
-      ['Pix pago! Senha 44', 'R$ 37,00 · Entrega · Toque para abrir'],
-    ];
+      ['Pix pago! Senha 42', 'R$ 46,00 · Entrega'],
+      ['Pix pago! Senha 43', 'R$ 62,00 · Retirada'],
+      ['Pix pago! Senha 44', 'R$ 37,00 · Entrega'],
+    ]; /* 11/12/2026: no aviso pequeno do topo fica so o valor e o tipo: com o "Toque para abrir" a linha passava do aviso na letra do iPhone */
     var pararAvisos = function () { /* sem ciclo ligado */ };
     function produtoDoTopo() {
-      var titulo = el('b', { text: AVISOS_DO_TOPO[0][0] }), corpoAviso = el('span', { class: 'mini-aviso-corpo', text: AVISOS_DO_TOPO[0][1] });
+      var corpoLinha = el('span', { text: AVISOS_DO_TOPO[0][1] });
+      var titulo = el('b', { text: AVISOS_DO_TOPO[0][0] }), corpoAviso = el('span', { class: 'mini-aviso-corpo' }, [corpoLinha]);
       var aviso = el('span', { class: 'mini-aviso heroi-banner' }, [
         fotoDoExemplo('aviso-icone', 'mini-aviso-icone', [72, 72]),
         el('span', { class: 'mini-aviso-texto' }, [el('span', { class: 'mini-aviso-linha' }, [titulo, el('small', { text: 'agora' })]), corpoAviso]),
@@ -335,7 +336,7 @@
         if (!vivo) return;
         if (!aviso.isConnected) { relogio = setTimeout(mostrar, 600); return; }
         if (document.hidden) { relogio = setTimeout(mostrar, 1500); return; }
-        titulo.textContent = AVISOS_DO_TOPO[i][0]; corpoAviso.textContent = AVISOS_DO_TOPO[i][1];
+        titulo.textContent = AVISOS_DO_TOPO[i][0]; corpoLinha.textContent = AVISOS_DO_TOPO[i][1];
         aviso.classList.add('visivel');
         relogio = setTimeout(esconder, 3800);
       }
@@ -1296,8 +1297,9 @@
           fotoDoExemplo('aviso-icone', 'mini-aviso-icone', [72, 72]),
           el('span', { class: 'mini-aviso-texto' }, [
             el('span', { class: 'mini-aviso-linha' }, [el('b', { text: 'Pix pago! Senha 42' }), el('small', { text: 'agora' })]),
-            /* o mesmo texto do mensageiro; o ponto do meio preso a palavra de antes (a linha nunca comeca com ele) */
-            el('span', { class: 'mini-aviso-corpo', text: 'R$ 46,00 · Entrega · Toque para abrir' }),
+            /* o texto do mensageiro em duas linhas escolhidas (11/12/2026): antes a quebra era do navegador, e com a letra do
+               iPhone o ponto do meio ficava solto no fim da primeira linha */
+            el('span', { class: 'mini-aviso-corpo' }, [el('span', { text: 'R$ 46,00 · Entrega' }), el('span', { text: 'Toque para abrir' })]),
           ]),
         ]),
         el('span', { class: 'mini-aviso-pilha' }),
@@ -1444,8 +1446,10 @@
 
   function barraDoCelular(semHora) {
     return el('span', { class: 'loja-real-status', 'aria-hidden': 'true', html: '<b>' + (semHora ? '' : '19:30') + '</b><i class="ilha"></i><span class="icones">' +
-      '<svg viewBox="0 0 18 12" width="16" height="11"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>' +
-      '<svg viewBox="0 0 27 13" width="24" height="12"><rect x="0.75" y="0.75" width="22" height="11.5" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.4"/><rect x="2.75" y="2.75" width="15" height="7.5" rx="2"/><path d="M24.5 4.5v4c.9-.3 1.5-1.1 1.5-2s-.6-1.7-1.5-2z" opacity="0.4"/></svg></span>' });
+      '<svg viewBox="0 0 18 12" width="15" height="10"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>' +
+      /* o Wi-Fi do iPhone (11/12/2026): duas faixas e a ponta, cortadas em leque */
+      '<svg viewBox="0 0 17 12" width="14" height="10"><path d="M1.78 4.78A9.5 9.5 0 0 1 15.22 4.78M4.33 7.33A5.9 5.9 0 0 1 12.67 7.33" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M8.5 11.7 6.2 9.3A3.25 3.25 0 0 1 10.8 9.3z"/></svg>' +
+      '<svg viewBox="0 0 27 13" width="22" height="10.6"><rect x="0.75" y="0.75" width="22" height="11.5" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.4"/><rect x="2.75" y="2.75" width="15" height="7.5" rx="2"/><path d="M24.5 4.5v4c.9-.3 1.5-1.1 1.5-2s-.6-1.7-1.5-2z" opacity="0.4"/></svg></span>' });
   }
   /* O celular aberto embaixo (a moldura da "loja de verdade"), com a barra em cima e o conteudo na tela */
   function celularAberto(classe, conteudo, semHora) {
@@ -1464,8 +1468,8 @@
       ['Carla', 'Já fiz o Pix', true, '19:42', 2], /* com o icone da foto: o print do comprovante, com a legenda */
       ['Diego', 'Manda o cardápio?', false, '19:41', 3],
       ['Seu Antônio', 'Cadê meu pedido?', false, '19:40', 4],
-      ['Bruna', 'Tem no tamanho M?', false, '19:38', 1],
-      ['Patrícia', 'Quanto é a entrega?', false, '19:37', 2],
+      ['Bruna', 'Tem tamanho M?', false, '19:38', 1],
+      ['Patrícia', 'Qual a taxa?', false, '19:37', 2],
       ['Rafael', 'Aceita cartão?', false, '19:35', 1],
     ];
     return el('span', { class: 'zap-lotado' }, [

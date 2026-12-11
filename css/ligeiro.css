@@ -2038,12 +2038,12 @@ a.pagamento-linha:focus-visible { outline: 3px solid var(--lime-escuro); outline
 .mini-divulga { display: flex; align-items: center; gap: 12px; }
 /* 160 (08/10/2026): com a letra do iPhone (SF, ~8% mais larga) o "lanchonetedoze" ficava a 1,6 da borda; agora sobra 5 */
 .mini-perfil { width: 160px; display: flex; flex-direction: column; gap: 10px; padding: 10px; border-radius: 14px; }
-.mini-perfil-topo { display: flex; align-items: center; gap: 8px; }
+.mini-perfil-topo { display: flex; align-items: center; gap: 7px; }
 /* a foto com o anel do story: 2 do degrade do Instagram, 2 de branco e a foto (38 por fora) */
 .mini-perfil-anel { flex: none; display: flex; width: 38px; height: 38px; padding: 2px; box-sizing: border-box; border-radius: 50%; background: linear-gradient(45deg, #FEDA75, #FA7E1E 28%, #D62976 55%, #962FBF 78%, #4F5BD5); }
 .mini-perfil .mini-perfil-foto { display: block; width: 100%; height: 100%; box-sizing: border-box; border: 2px solid #fff; border-radius: 50%; object-fit: cover; }
 .mini-perfil-nome { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.mini-perfil-nome b { font-size: 11px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.mini-perfil-nome b { font-size: 10.5px; font-weight: 700; line-height: 1.2; white-space: nowrap; } /* 11/12/2026: 10,5 (era 11): com a letra do iPhone o nome passava 4 px da coluna */
 .mini-perfil-nome small { font-size: 9.5px; line-height: 1.2; color: #737373; white-space: nowrap; }
 .mini-perfil-bio { font-size: 10.5px; line-height: 1.3; text-wrap: balance; }
 .mini-perfil-link { display: flex; align-items: center; gap: 4px; margin-top: -2px; font-size: 10.5px; font-weight: 600; line-height: 1.2; color: #00376B; white-space: nowrap; } /* 8 da bio (os 10 do vao menos 2) */
@@ -2068,24 +2068,30 @@ a.pagamento-linha:focus-visible { outline: 3px solid var(--lime-escuro); outline
    avisos empilhados atras */
 .passo-cel-bloqueio .loja-real-tela { background: radial-gradient(120% 60% at 90% 100%, rgba(255, 170, 84, 0.95) 0%, rgba(255, 170, 84, 0) 62%), radial-gradient(110% 70% at 0% 0%, #3A3584 0%, rgba(58, 53, 132, 0) 72%), linear-gradient(172deg, #2B2766 0%, #6E3A8E 42%, #D9604F 78%, #F39A4C 100%); }
 .passo-cel-bloqueio .loja-real-status { color: #fff; }
-.mini-bloqueio { display: flex; flex-direction: column; align-items: center; padding: 0 6px; }
+.mini-bloqueio { display: flex; flex-direction: column; align-items: center; padding: 0 5px; }
 .mini-bloqueio-data { margin-top: 12px; font-size: 11.5px; font-weight: 600; line-height: 1.2; color: rgba(255, 255, 255, 0.92); white-space: nowrap; }
 .mini-bloqueio-hora { margin-top: 8px; font-size: 58px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; color: #fff; font-variant-numeric: tabular-nums; }
 .mini-avisos { position: relative; align-self: stretch; margin-top: 34px; padding-bottom: 11px; }
-.mini-aviso { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 10px; border-radius: 17px; background: rgba(246, 246, 246, 0.82); -webkit-backdrop-filter: blur(18px) saturate(1.8); backdrop-filter: blur(18px) saturate(1.8); box-shadow: 0 6px 18px rgba(30, 16, 50, 0.2); }
-.mini-aviso .mini-aviso-icone { flex: none; width: 26px; height: 26px; border-radius: 6px; background: #fff; }
-.mini-aviso-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.mini-aviso { position: relative; z-index: 1; display: flex; align-items: center; gap: 7px; padding: 10px 9px; border-radius: 17px; background: rgba(246, 246, 246, 0.82); -webkit-backdrop-filter: blur(18px) saturate(1.8); backdrop-filter: blur(18px) saturate(1.8); box-shadow: 0 6px 18px rgba(30, 16, 50, 0.2); }
+.mini-aviso .mini-aviso-icone { flex: none; width: 24px; height: 24px; border-radius: 6px; background: #fff; }
+/* 11/12/2026: a letra do iPhone (SF) e mais larga que a do PC, e mais ainda nos numeros: o titulo com o "agora" enchia a linha
+   toda e o texto quebrava com o ponto do meio solto no fim. Agora sobra folga mesmo com a letra 20% mais larga, o texto vem em
+   duas linhas escolhidas (o valor e o tipo; "Toque para abrir") e, por garantia, nada passa da coluna do texto (a coluna corta;
+   os 2 de cima e os 3 de baixo sao para as hastes das letras nao serem cortadas junto) */
+.mini-aviso-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; overflow: hidden; padding: 2px 0 3px; margin: -2px 0 -3px; }
 .mini-aviso-linha { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 /* sem o corte de texto comprido (overflow): com o corte na letra ele comia a perna do g de "pago". O titulo cabe (medido) */
-.mini-aviso-linha b { min-width: 0; font-size: 12px; font-weight: 600; line-height: 1.25; color: #000; white-space: nowrap; }
-.mini-aviso-linha small { flex: none; font-size: 10.5px; line-height: 1.25; color: rgba(60, 60, 67, 0.6); }
-.mini-aviso-corpo { font-size: 12px; line-height: 1.3; color: #000; text-wrap: balance; }
-.mini-aviso-pilha { position: absolute; left: 8px; right: 8px; bottom: 5px; height: 20px; border-radius: 0 0 15px 15px; background: rgba(246, 246, 246, 0.55); }
+.mini-aviso-linha b { min-width: 0; font-size: 11.5px; font-weight: 600; line-height: 1.25; color: #000; white-space: nowrap; }
+.mini-aviso-linha small { flex: none; font-size: 10px; line-height: 1.25; color: rgba(60, 60, 67, 0.6); }
+.mini-aviso-corpo { display: flex; flex-direction: column; gap: 6px; font-size: 11.5px; line-height: 1.3; color: #000; white-space: nowrap; }
+/* 11/12/2026: da pilha so aparece a beirada, embaixo do aviso: antes 14 px dela ficavam atras do vidro do aviso e apareciam
+   como uma faixa clara em cima da ultima linha do texto. Agora sobem so 3 px (para fechar o canto arredondado do aviso) */
+.mini-aviso-pilha { position: absolute; left: 8px; right: 8px; bottom: 5px; height: 9px; border-radius: 0 0 13px 13px; background: rgba(246, 246, 246, 0.55); }
 .mini-aviso-pilha::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -5px; height: 10px; border-radius: 0 0 12px 12px; background: rgba(246, 246, 246, 0.35); }
 @supports (text-box: trim-both cap alphabetic) {
   .mini-bloqueio-data,
   .mini-perfil-nome b, .mini-perfil-nome small, .mini-perfil-bio, .mini-perfil-link span, .mini-perfil-seguir, .mini-perfil-mensagem, .mini-placa-papel b, .mini-placa-papel small,
-  .mini-bloqueio-hora, .mini-aviso-linha b, .mini-aviso-linha small, .mini-aviso-corpo { text-box: trim-both cap alphabetic; }
+  .mini-bloqueio-hora, .mini-aviso-linha b, .mini-aviso-linha small, .mini-aviso-corpo > span { text-box: trim-both cap alphabetic; }
 }
 /* As funcoes em abas (07/10/2026, como as do Anota AI): o seletor de assunto e 4 cartoes com o icone num quadrado colorido e
    o titulo do lado. 1 coluna no celular, 2 x 2 no tablet, 4 numa linha no computador */
@@ -2179,15 +2185,23 @@ a.pagamento-linha:focus-visible { outline: 3px solid var(--lime-escuro); outline
 .loja-real-texto { display: contents; }
 .loja-real-botao { order: 2; align-self: stretch; }
 .loja-real-vitrine { order: 1; position: relative; display: flex; text-decoration: none; justify-content: center; height: 289px; padding-top: 24px; overflow: hidden; border-radius: var(--raio); background: radial-gradient(circle at 50% 100%, rgba(132, 204, 22, 0.28), transparent 62%), var(--lime-suave); border: 1px solid #CFE3B4; }
-.loja-real-cel { position: relative; display: block; width: 232px; flex: none; align-self: flex-start; padding: 7px 7px 0; border-radius: 38px 38px 0 0; background: #0E1F14; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 0 0 3px #0E1F14, inset 0 0 0 4px rgba(255, 255, 255, 0.05), 0 18px 40px rgba(14, 31, 20, 0.24); transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
-/* botoes do aparelho: volume na esquerda, liga/desliga na direita */
-.loja-real-cel::before, .loja-real-cel::after { content: ""; position: absolute; width: 3px; background: #0E1F14; }
-.loja-real-cel::before { left: -3px; top: 92px; height: 40px; border-radius: 2px 0 0 2px; }
-.loja-real-cel::after { right: -3px; top: 104px; height: 58px; border-radius: 0 2px 2px 0; }
+/* 11/12/2026: a moldura como a de um iPhone de verdade (pedido do Mateus): por fora a banda de titanio grafite, fina, com o
+   brilho do metal nas quinas; por dentro a borda preta do vidro. A espessura total e a de antes (2 de metal + 5 de vidro = 7),
+   entao a tela nao mudou de tamanho. Antes era uma faixa lisa no verde da marca */
+.loja-real-cel { position: relative; display: block; width: 232px; flex: none; align-self: flex-start; padding: 5px 5px 0; border: solid transparent; border-width: 2px 2px 0; border-radius: 38px 38px 0 0; background: linear-gradient(#060807, #060807) padding-box, linear-gradient(115deg, #8E9398 0%, #4C5054 16%, #2A2D30 46%, #3B3E42 70%, #7D8287 100%) border-box; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 18px 40px rgba(14, 31, 20, 0.24); transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* botoes do aparelho, nas alturas do iPhone: na esquerda o botao de acao (curto) e os dois de volume; na direita o liga/desliga */
+.loja-real-cel::before, .loja-real-cel::after { content: ""; position: absolute; width: 2.5px; }
+.loja-real-cel::before { left: -4.5px; top: 78px; height: 106px; border-radius: 1.5px 0 0 1.5px; background: linear-gradient(90deg, #767B80, #34373B) 0 0 / 100% 18px no-repeat, linear-gradient(90deg, #767B80, #34373B) 0 34px / 100% 32px no-repeat, linear-gradient(90deg, #767B80, #34373B) 0 74px / 100% 32px no-repeat; }
+.loja-real-cel::after { right: -4.5px; top: 116px; height: 54px; border-radius: 0 1.5px 1.5px 0; background: linear-gradient(270deg, #767B80, #34373B); }
 .loja-real-tela { position: relative; display: block; overflow: hidden; border-radius: 31px 31px 0 0; background: #f5dcaa; } /* o creme do topo da loja da Dom Conizza */
-.loja-real-status { position: relative; display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 20px 0 26px; color: #241708; font: 700 12.5px/1 -apple-system, system-ui, "Segoe UI", sans-serif; }
-.loja-real-status .ilha { position: absolute; left: 50%; top: 8px; width: 64px; height: 19px; margin-left: -32px; border-radius: 10px; background: #0B120E; }
-.loja-real-status .icones { display: flex; align-items: center; gap: 5px; }
+/* a barra de cima como no iPhone (11/12/2026): a ilha no meio, a hora no meio da orelha esquerda e o sinal, o Wi-Fi e a bateria
+   no meio da orelha direita, todos na mesma linha (antes a ilha ficava 1,5 abaixo e nao havia Wi-Fi) */
+.loja-real-status { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 68px minmax(0, 1fr); align-items: center; justify-items: center; height: 32px; padding: 0 3px; color: #241708; font: 600 12px/1 -apple-system, system-ui, "Segoe UI", sans-serif; letter-spacing: -0.01em; }
+.loja-real-status b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.loja-real-status .ilha { position: relative; width: 68px; height: 20px; border-radius: 10px; background: #060807; }
+/* a lente da camera dentro da ilha: so um reflexo azulado, como no aparelho */
+.loja-real-status .ilha::after { content: ""; position: absolute; right: 6px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: radial-gradient(circle at 36% 34%, #33405F 0%, #141B2B 46%, #07090D 72%); }
+.loja-real-status .icones { display: flex; align-items: center; gap: 4px; }
 .loja-real-status svg { display: block; fill: currentColor; }
 .loja-real-tela img { display: block; width: 100%; height: auto; transition: opacity 0.18s ease; }
 .loja-real-tela img.trocando { opacity: 0; }
@@ -2220,7 +2234,7 @@ a.pagamento-linha:focus-visible { outline: 3px solid var(--lime-escuro); outline
   .loja-real-texto > * { margin: 0; }
   .loja-real-botao { align-self: flex-start; }
   .loja-real-vitrine { height: 322px; padding-top: 32px; } /* 18/11/2026: corta entre o "Aberto agora" e o "PEDIR AGORA" (era 372; no celular 289, era 330) */
-  .loja-real-cel { width: 256px; padding: 8px 8px 0; border-radius: 40px 40px 0 0; }
+  .loja-real-cel { width: 256px; padding: 6px 6px 0; border-radius: 40px 40px 0 0; }
   .loja-real-tela { border-radius: 32px 32px 0 0; }
 }
 .vender-final { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 10px 0 6px; }
@@ -2439,12 +2453,12 @@ a.pagamento-linha:focus-visible { outline: 3px solid var(--lime-escuro); outline
 .zap-filtros { display: flex; gap: 6px; padding: 4px 14px 6px; }
 .zap-filtro { display: inline-flex; align-items: center; height: 22px; padding: 0 10px; border-radius: 11px; background: #F0F2F5; font-size: 10.5px; font-weight: 600; line-height: 1; color: #54656F; white-space: nowrap; }
 .zap-filtro.ativo { background: #D9FDD3; color: #15603E; }
-.zap-conversa { display: flex; align-items: center; gap: 10px; padding: 6px 14px; border-top: 1px solid #EEF1EF; }
+.zap-conversa { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-top: 1px solid #EEF1EF; }
 .zap-avatar { flex: none; display: flex; width: 34px; height: 34px; }
 .zap-avatar svg { display: block; width: 100%; height: 100%; } /* a foto padrao do WhatsApp: a silhueta branca no cinza */
 .zap-meio { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .zap-meio b { font-size: 13px; font-weight: 700; line-height: 1.25; color: #111B21; }
-.zap-previa { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 12px; line-height: 1.3; color: #54656F; }
+.zap-previa { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 11px; line-height: 1.3; color: #54656F; } /* 11/12/2026: 11 (era 12) e mensagens mais curtas: na letra do iPhone as previas eram cortadas com "..." */
 .zap-previa > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .zap-previa .ico-traco { flex: none; display: inline-flex; }
 .zap-previa .ico-traco svg { width: 13px; height: 13px; }
@@ -4534,6 +4548,7 @@ a.zap-flutuante { text-decoration: none; } /* com o WhatsApp da empresa ele e um
 .mini-aviso.heroi-banner { position: absolute; left: 5px; right: 5px; top: 34px; z-index: 3; gap: 7px; padding: 9px; border-radius: 14px; box-shadow: 0 4px 12px rgba(30, 16, 50, 0.18); transform: translateY(-160%); opacity: 0; transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease; }
 .heroi-banner .mini-aviso-icone { width: 22px; height: 22px; border-radius: 5.5px; }
 .heroi-banner .mini-aviso-texto { gap: 4.5px; }
+.heroi-banner .mini-aviso-corpo { gap: 4.5px; }
 .heroi-banner .mini-aviso-linha b { font-size: 9.5px; }
 .heroi-banner .mini-aviso-linha small { font-size: 8.5px; }
 .heroi-banner .mini-aviso-corpo { font-size: 9.5px; white-space: nowrap; }
@@ -4603,13 +4618,13 @@ a.zap-flutuante { text-decoration: none; } /* com o WhatsApp da empresa ele e um
   /* o cartao "a gente monta" na mesma coluna das secoes (1028 de largura no computador largo) */
   .heroi-vitrine { width: auto; height: auto; padding: 0; overflow: visible; border: 0; border-radius: 0; background: none; }
   .heroi-vitrine::before { content: ""; position: absolute; z-index: 0; left: -28%; right: -28%; top: 6%; bottom: -4%; border-radius: 50%; background: radial-gradient(closest-side, rgba(132, 204, 22, 0.34), rgba(132, 204, 22, 0) 100%); pointer-events: none; }
-  .heroi-vitrine .heroi-cel { z-index: 1; width: 240px; padding: 7px; border-radius: 38px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 0 0 3px #0E1F14, inset 0 0 0 4px rgba(255, 255, 255, 0.05), 0 28px 56px rgba(14, 31, 20, 0.28); }
+  .heroi-vitrine .heroi-cel { z-index: 1; width: 240px; padding: 5px; border-width: 2px; border-radius: 38px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 28px 56px rgba(14, 31, 20, 0.28); }
   /* a tela na proporcao do iPhone (240 por 500 de aparelho); a pagina segue para baixo e a tela corta, como no aparelho */
   .heroi-vitrine .heroi-cel .loja-real-tela { height: 486px; border-radius: 31px; }
   /* o pe da tela: um degrade curto na cor da pagina, para a barrinha do iPhone nao ficar em cima de um texto cortado */
   .heroi-vitrine .heroi-cel .loja-real-tela::before { content: ""; position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: 40px; background: linear-gradient(180deg, rgba(250, 253, 246, 0), #FAFDF6 70%); pointer-events: none; }
   /* a barrinha do iPhone, por cima da pagina */
-  .heroi-vitrine .heroi-cel .loja-real-tela::after { content: ""; position: absolute; z-index: 4; left: 50%; bottom: 7px; width: 80px; height: 4px; margin-left: -40px; border-radius: 999px; background: rgba(14, 31, 20, 0.55); }
+  .heroi-vitrine .heroi-cel .loja-real-tela::after { content: ""; position: absolute; z-index: 4; left: 50%; bottom: 6px; width: 76px; height: 3.5px; margin-left: -38px; border-radius: 999px; background: rgba(0, 0, 0, 0.82); } /* 11/12/2026: na medida e na cor do iPhone (134 por 5 pontos, preta) */
   /* o cartao "a gente monta" deitado: o mascote e o titulo em cima e os tres campos numa linha; de 1100 para cima, lado a lado */
   .montamos-faixa .cartao-montamos { width: 100%; max-width: 1028px; margin-top: 16px; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "topo topo" "campos campos" "botao seguro"; column-gap: 20px; row-gap: 16px; align-items: center; padding: 24px 32px; }
   .montamos-faixa .montamos-topo { grid-area: topo; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 16px; margin: 0; text-align: left; }
